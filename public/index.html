@@ -217,6 +217,78 @@
             background-size: contain;
         }
 
+        .announce-toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 0 0 10px 0;
+            font-size: 13px;
+            color: #444;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .announce-toggle-label {
+            white-space: nowrap;
+            line-height: 1.35;
+            flex: 1;
+        }
+
+        .announce-toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .form-container .announce-toggle-switch input {
+            position: absolute;
+            inset: 0;
+            width: 100% !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .announce-toggle-slider {
+            position: absolute;
+            inset: 0;
+            background: #bdbdbd;
+            border-radius: 24px;
+            transition: background 0.2s ease;
+            pointer-events: none;
+        }
+
+        .announce-toggle-slider::before {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            left: 3px;
+            top: 3px;
+            background: #fff;
+            border-radius: 50%;
+            transition: transform 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        }
+
+        .announce-toggle-switch input:checked + .announce-toggle-slider {
+            background: #0075CF;
+        }
+
+        .announce-toggle-switch input:checked + .announce-toggle-slider::before {
+            transform: translateX(20px);
+        }
+
+        .announce-toggle-switch input:focus-visible + .announce-toggle-slider {
+            outline: 2px solid #0075CF;
+            outline-offset: 2px;
+        }
+
         /* 已添加 IP 列表：表头固定，正文区域约 6 行高，超出纵向滚动 */
         .ip-list-scroll-wrapper {
             max-height: calc(2.75rem + 6 * 2.6rem);
@@ -499,6 +571,10 @@
             overflow: hidden;
         }
 
+        .idle-down-log-panel.is-hidden {
+            display: none !important;
+        }
+
         .idle-down-log-header {
             flex: 0 0 auto;
             display: flex;
@@ -584,6 +660,51 @@
             font-size: 10px;
             color: #78909c;
         }
+
+        .lottery-result-panel {
+            margin-top: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #fafafa;
+            overflow: hidden;
+        }
+
+        .lottery-result-title {
+            padding: 8px 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #444;
+            background: #f0f0f0;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .lottery-result-list {
+            list-style: none;
+            margin: 0;
+            padding: 8px 10px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .lottery-result-list li {
+            padding: 6px 8px;
+            margin-bottom: 4px;
+            background: #fff;
+            border-radius: 4px;
+            border-left: 3px solid #0075CF;
+            font-size: 13px;
+            color: #333;
+        }
+
+        .lottery-result-list li:last-child {
+            margin-bottom: 0;
+        }
+
+        .lottery-result-empty {
+            border-left-color: #ccc !important;
+            color: #888;
+            font-style: italic;
+        }
     </style>
 </head>
 
@@ -663,6 +784,19 @@
             </div>
         </div>
         <div class="form-container">
+            <h2>抽奖</h2>
+            <p style="margin:0 0 8px 0;font-size:12px;color:#666;">从当前状态为「使用中」的机器中随机抽取指定数量，并展示抽中的编号。</p>
+            <label for="lotteryDrawCount" style="font-size:13px;color:#444;">抽取数量</label>
+            <input type="number" id="lotteryDrawCount" min="1" value="1" step="1" placeholder="输入抽取数量">
+            <button type="button" id="btnLotteryDraw" onclick="runLotteryDraw()">抽取</button>
+            <div class="lottery-result-panel">
+                <div class="lottery-result-title">抽取结果</div>
+                <ul id="lotteryResultList" class="lottery-result-list">
+                    <li class="lottery-result-empty">点击「抽取」后显示结果</li>
+                </ul>
+            </div>
+        </div>
+        <div class="form-container">
             <h2>设置背景图</h2>
             <input type="file" id="backgroundImageInput" accept="image/*">
             <div class="button-group">
@@ -683,6 +817,13 @@
         </div>
         <div class="form-container">
             <h2>语音播报</h2>
+            <div class="announce-toggle-row" id="announceEnabledToggle" role="switch" tabindex="0" aria-checked="true">
+                <span class="announce-toggle-label">启用语音播报</span>
+                <span class="announce-toggle-switch">
+                    <input type="checkbox" id="announceEnabled" checked tabindex="-1" aria-hidden="true">
+                    <span class="announce-toggle-slider" aria-hidden="true"></span>
+                </span>
+            </div>
             <p style="margin:0 0 8px 0;font-size:12px;color:#666;">预录顺序：<strong>片头</strong> → <strong>prefix</strong> → <strong>TTS 编号</strong>（或 numbers/）→ <strong>suffix</strong>。每段均可选：<strong>根目录</strong> <code style="font-size:11px;">announce/</code> 下 <code style="font-size:11px;">pre*.mp3</code>、<code style="font-size:11px;">prefix*.mp3</code>、<code style="font-size:11px;">suffix*.mp3</code>；或对应子文件夹 <code style="font-size:11px;">pre_pool</code>、<code style="font-size:11px;">prefix_pool</code>、<code style="font-size:11px;">suffix_pool</code> 内任意 <code style="font-size:11px;">.mp3</code>。</p>
             <label for="announcePreFileSelect" style="font-size:13px;color:#444;">片头（pre* / pre_pool）</label>
             <select id="announcePreFileSelect">
@@ -721,6 +862,16 @@
                 <button type="button" id="btnTestAnnounce" onclick="testAnnounceVoice()">试听</button>
             </div>
         </div>
+        <div class="form-container">
+            <h2>下机记录</h2>
+            <div class="announce-toggle-row" id="idleDownLogPanelToggle" role="switch" tabindex="0" aria-checked="true">
+                <span class="announce-toggle-label">显示下机记录浮窗</span>
+                <span class="announce-toggle-switch">
+                    <input type="checkbox" id="idleDownLogPanelEnabled" checked tabindex="-1" aria-hidden="true">
+                    <span class="announce-toggle-slider" aria-hidden="true"></span>
+                </span>
+            </div>
+        </div>
     </div>
     <button class="add-ip-toggle" id="addIpToggle" onclick="toggleAddIpDrawer()">></button>
 
@@ -739,12 +890,15 @@
 
         /** 上一次 /status 成功返回时各 IP 的状态，用于检测「使用中 → 空闲」 */
         let prevStatusByIp = Object.create(null);
+        /** 最近一次 /status 返回的完整列表，供抽奖等功能使用 */
+        let latestStatusList = [];
 
         const ANNOUNCE_VOICE_STORAGE_KEY = 'announceTtsVoiceURI';
         /** 0～1，存 localStorage 字符串如 "1" 或 "0.85" */
         const ANNOUNCE_TTS_VOLUME_KEY = 'announceTtsVolume';
         const ANNOUNCE_MODE_STORAGE_KEY = 'announceMode';
         const ANNOUNCE_MIDDLE_TTS_KEY = 'announceMiddleTts';
+        const ANNOUNCE_ENABLED_KEY = 'announceEnabled';
         /** 旧版仅根目录文件名，迁移到 announcePreSelection */
         const ANNOUNCE_PRE_FILE_KEY = 'announcePreFilename';
         const ANNOUNCE_PRE_SELECTION_KEY = 'announcePreSelection';
@@ -977,6 +1131,69 @@
             localStorage.setItem(ANNOUNCE_SUFFIX_SELECTION_KEY, sel.value);
         }
 
+        /** 是否启用语音播报（关闭后不再自动播报，试听亦静音） */
+        function getAnnounceEnabled() {
+            const v = localStorage.getItem(ANNOUNCE_ENABLED_KEY);
+            if (v === null || v === '') return true;
+            return v === '1' || v === 'true';
+        }
+
+        /** 递增后可使进行中的播报链失效；配合活跃 Audio 集合实现立即停播 */
+        let announcePlaybackGeneration = 0;
+        const announceActiveAudioClips = new Set();
+
+        function isAnnouncePlaybackCancelled(gen) {
+            return gen !== announcePlaybackGeneration || !getAnnounceEnabled();
+        }
+
+        function stopAllAnnouncePlayback() {
+            announcePlaybackGeneration += 1;
+            if (window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+            }
+            announceActiveAudioClips.forEach((a) => {
+                try {
+                    a.pause();
+                    a.currentTime = 0;
+                    a.src = '';
+                    a.load();
+                } catch (_) {}
+            });
+            announceActiveAudioClips.clear();
+            announcePlaybackTail = Promise.resolve();
+        }
+
+        function setupAnnounceEnabledToggle() {
+            const cb = document.getElementById('announceEnabled');
+            const row = document.getElementById('announceEnabledToggle');
+            if (!cb || !row) return;
+
+            const applyUi = (on) => {
+                cb.checked = on;
+                row.setAttribute('aria-checked', on ? 'true' : 'false');
+            };
+
+            const setEnabled = (on) => {
+                const next = !!on;
+                applyUi(next);
+                localStorage.setItem(ANNOUNCE_ENABLED_KEY, next ? '1' : '0');
+                if (!next) stopAllAnnouncePlayback();
+            };
+
+            applyUi(getAnnounceEnabled());
+
+            row.addEventListener('click', () => {
+                setEnabled(!cb.checked);
+            });
+
+            row.addEventListener('keydown', (e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    setEnabled(!cb.checked);
+                }
+            });
+        }
+
         /** 中间段是否用系统 TTS 读编号（否则播 numbers/编号.mp3） */
         function getAnnounceMiddleTts() {
             const v = localStorage.getItem(ANNOUNCE_MIDDLE_TTS_KEY);
@@ -1000,14 +1217,25 @@
         }
 
         function playAudioClip(url) {
+            const gen = announcePlaybackGeneration;
             return new Promise((resolve, reject) => {
+                if (isAnnouncePlaybackCancelled(gen)) {
+                    resolve();
+                    return;
+                }
                 const a = new Audio();
+                announceActiveAudioClips.add(a);
                 let done = false;
                 function finish(ok) {
                     if (done) return;
                     done = true;
+                    announceActiveAudioClips.delete(a);
                     a.onended = null;
                     a.onerror = null;
+                    if (isAnnouncePlaybackCancelled(gen)) {
+                        resolve();
+                        return;
+                    }
                     if (ok) resolve();
                     else reject(new Error('音频播放失败: ' + url));
                 }
@@ -1020,7 +1248,12 @@
 
         /** 仅朗读编号文本（系统 TTS），用于夹在 prefix / suffix 之间 */
         function speakAnnounceLabelTts(label) {
+            const gen = announcePlaybackGeneration;
             return new Promise((resolve, reject) => {
+                if (isAnnouncePlaybackCancelled(gen)) {
+                    resolve();
+                    return;
+                }
                 if (!('speechSynthesis' in window)) {
                     reject(new Error('不支持 TTS'));
                     return;
@@ -1056,6 +1289,7 @@
 
         /** 纯 TTS 模式：返回在「本批所有编号都读完」后 resolve 的 Promise */
         function announceInUseToIdleTts(numbers) {
+            const gen = announcePlaybackGeneration;
             return new Promise((resolve) => {
                 if (!numbers || numbers.length === 0) {
                     resolve();
@@ -1074,6 +1308,10 @@
                         return;
                     }
                     function speakIndex(i) {
+                        if (isAnnouncePlaybackCancelled(gen)) {
+                            resolve();
+                            return;
+                        }
                         if (i >= parts.length) {
                             resolve();
                             return;
@@ -1110,14 +1348,21 @@
             }
 
             for (const id of parts) {
+                if (!getAnnounceEnabled()) return;
                 try {
                     window.speechSynthesis.cancel();
                     await playAnnounceAudioSequence(base, id);
                 } catch (e) {
+                    if (!getAnnounceEnabled()) return;
                     console.warn('预录拼接失败，编号:', id, e);
                     if (fallbackTts) {
                         window.speechSynthesis.cancel();
+                        const gen = announcePlaybackGeneration;
                         await new Promise((resolve) => {
+                            if (isAnnouncePlaybackCancelled(gen)) {
+                                resolve();
+                                return;
+                            }
                             const u = new SpeechSynthesisUtterance(announceTemplateText(id));
                             applyAnnounceVoice(u);
                             u.rate = 1;
@@ -1231,6 +1476,10 @@
         }
 
         async function testAnnounceVoice() {
+            if (!getAnnounceEnabled()) {
+                showToast('语音播报已关闭', true);
+                return;
+            }
             const mode = getAnnounceMode();
             if (mode === 'tts') {
                 if (!('speechSynthesis' in window)) {
@@ -1300,6 +1549,7 @@
 
         /** 状态从使用中(1)变为空闲(0)时播报（TTS 或 预录拼接） */
         function announceInUseToIdle(numbers) {
+            if (!getAnnounceEnabled()) return;
             if (!numbers || numbers.length === 0) return;
             announcePlaybackTail = announcePlaybackTail
                 .then(() => runAnnounceInUseToIdleJob(numbers))
@@ -1307,6 +1557,7 @@
         }
 
         async function runAnnounceInUseToIdleJob(numbers) {
+            if (!getAnnounceEnabled()) return;
             if (!numbers || numbers.length === 0) return;
             const mode = getAnnounceMode();
             if (mode === 'tts') {
@@ -1317,8 +1568,47 @@
         }
 
         const IDLE_DOWN_LOG_STORAGE = 'idleDownLogEntries';
+        const IDLE_DOWN_LOG_PANEL_ENABLED_KEY = 'idleDownLogPanelEnabled';
         const IDLE_DOWN_LOG_MAX = 80;
         let idleDownLogEntries = [];
+
+        function getIdleDownLogPanelEnabled() {
+            const v = localStorage.getItem(IDLE_DOWN_LOG_PANEL_ENABLED_KEY);
+            if (v === null || v === '') return true;
+            return v === '1' || v === 'true';
+        }
+
+        function setupIdleDownLogPanelToggle() {
+            const cb = document.getElementById('idleDownLogPanelEnabled');
+            const row = document.getElementById('idleDownLogPanelToggle');
+            if (!cb || !row) return;
+
+            const applyUi = (on) => {
+                cb.checked = on;
+                row.setAttribute('aria-checked', on ? 'true' : 'false');
+                const panel = document.getElementById('idleDownLogPanel');
+                if (panel) panel.classList.toggle('is-hidden', !on);
+            };
+
+            const setEnabled = (on) => {
+                const next = !!on;
+                applyUi(next);
+                localStorage.setItem(IDLE_DOWN_LOG_PANEL_ENABLED_KEY, next ? '1' : '0');
+            };
+
+            applyUi(getIdleDownLogPanelEnabled());
+
+            row.addEventListener('click', () => {
+                setEnabled(!cb.checked);
+            });
+
+            row.addEventListener('keydown', (e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    setEnabled(!cb.checked);
+                }
+            });
+        }
 
         function newIdleDownLogId() {
             return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -1397,6 +1687,83 @@
             idleDownLogEntries = [];
             persistIdleDownLog();
             renderIdleDownLog();
+        }
+
+        function pickRandomItems(arr, count) {
+            const copy = arr.slice();
+            const n = Math.min(count, copy.length);
+            for (let i = 0; i < n; i++) {
+                const j = i + Math.floor(Math.random() * (copy.length - i));
+                const tmp = copy[i];
+                copy[i] = copy[j];
+                copy[j] = tmp;
+            }
+            return copy.slice(0, n);
+        }
+
+        function renderLotteryResults(numbers) {
+            const list = document.getElementById('lotteryResultList');
+            if (!list) return;
+            list.innerHTML = '';
+            if (!numbers.length) {
+                const li = document.createElement('li');
+                li.className = 'lottery-result-empty';
+                li.textContent = '暂无结果';
+                list.appendChild(li);
+                return;
+            }
+            numbers.forEach((num, idx) => {
+                const li = document.createElement('li');
+                li.textContent = `${idx + 1}. ${num}`;
+                list.appendChild(li);
+            });
+        }
+
+        async function runLotteryDraw() {
+            if (!serverPort) {
+                showToast('服务未就绪，请稍后', true);
+                return;
+            }
+            const countInput = document.getElementById('lotteryDrawCount');
+            const drawCount = parseInt(countInput && countInput.value, 10);
+            if (!Number.isFinite(drawCount) || drawCount < 1) {
+                showToast('请输入有效的抽取数量（至少 1）', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(`http://localhost:${serverPort}/status`);
+                if (!response.ok) throw new Error('status failed');
+                const statusList = await response.json();
+                latestStatusList = statusList.map((item) => ({
+                    ip: item.ip || '',
+                    number: item.number || '未知',
+                    status: item.status !== undefined ? item.status : 0,
+                }));
+            } catch (e) {
+                console.warn('抽奖前获取状态失败:', e);
+                showToast('获取状态失败，无法抽奖', true);
+                return;
+            }
+
+            const inUse = latestStatusList.filter((item) => Number(item.status) === 1);
+            if (!inUse.length) {
+                renderLotteryResults([]);
+                showToast('当前没有使用中的机器', true);
+                return;
+            }
+
+            const actualCount = Math.min(drawCount, inUse.length);
+            const picked = pickRandomItems(inUse, actualCount);
+            const numbers = picked.map((item) => {
+                const label = String(item.number != null ? item.number : '').trim();
+                return label && label !== '未知' ? label : item.ip;
+            });
+            renderLotteryResults(numbers);
+
+            if (drawCount > inUse.length) {
+                showToast(`使用中仅 ${inUse.length} 台，已全部抽出`);
+            }
         }
 
         /** 与上一次快照对比后更新快照；若出现 1→0 则播报并记下机记录 */
@@ -2042,6 +2409,8 @@
                     height: item.height || 150
                 }));
 
+                latestStatusList = validatedList;
+
                 updatePrevSnapshotAndAnnounce(validatedList);
 
                 const statusContainer = document.getElementById('statusContainer');
@@ -2140,6 +2509,8 @@
             syncAnnounceModeSelect();
             _announceModeSel.addEventListener('change', onAnnounceModeChange);
         }
+        setupAnnounceEnabledToggle();
+        setupIdleDownLogPanelToggle();
         const _announceMiddleTtsCb = document.getElementById('announceMiddleTts');
         if (_announceMiddleTtsCb) {
             _announceMiddleTtsCb.checked = getAnnounceMiddleTts();
