@@ -16,9 +16,9 @@ function ensureDatabaseFileSync() {
     } catch (e) {
         /* ignore */
     }
-    const sourceDbPath = path.join(process.resourcesPath || '', 'ping.db');
-    const fallbackDbPath = path.join(__dirname, 'ping.db');
-    const finalSourcePath = fs.existsSync(sourceDbPath) ? sourceDbPath : fallbackDbPath;
+    const packagedSourcePath = process.resourcesPath ? path.join(process.resourcesPath, 'ping.db') : '';
+    const devSourcePath = path.join(__dirname, '../ping.db');
+    const finalSourcePath = packagedSourcePath && fs.existsSync(packagedSourcePath) ? packagedSourcePath : devSourcePath;
     if (!fs.existsSync(finalSourcePath)) {
         return;
     }
@@ -30,7 +30,7 @@ function ensureDatabaseFileSync() {
 }
 ensureDatabaseFileSync();
 
-const { loadIpList, pingIp, getIpList } = require('./utils/ping');
+const { loadIpList, pingIp, startPingLoop, stopPingLoop, getIpList } = require('./utils/ping');
 const db = require('./db/database');
 const status = require('./api/status');
 const addIp = require('./api/addIp');
@@ -46,6 +46,9 @@ const { listAnnouncePrefix } = require('./api/listAnnouncePrefix');
 const { listAnnouncePrefixPool } = require('./api/listAnnouncePrefixPool');
 const { listAnnounceSuffix } = require('./api/listAnnounceSuffix');
 const { listAnnounceSuffixPool } = require('./api/listAnnounceSuffixPool');
+const { listAnnounceNumbers } = require('./api/listAnnounceNumbers');
+const { listAnnounceDigits } = require('./api/listAnnounceDigits');
+const { listAnnounceUnits } = require('./api/listAnnounceUnits');
 
 // 日志设置
 const logPath = path.join(app.getPath('userData'), 'app.log');
@@ -58,6 +61,16 @@ function log(message) {
     }
 }
 
+function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+    }[ch]));
+}
+
 // 处理 Squirrel 安装事件
 if (require('electron-squirrel-startup')) {
     log('Squirrel 事件触发，退出应用程序');
@@ -67,32 +80,31 @@ if (require('electron-squirrel-startup')) {
 
 // 初始化 Express
 const serverApp = express();
-serverApp.use(express.json());
-serverApp.use(express.static(path.join(__dirname, '../public')));
+serverApp.use(express.json({ limit: '1mb' }));
+serverApp.use(express.static(path.join(__dirname, '../public'), { index: false }));
 
 log(`Database path: ${dbPath}`);
 
-// 初始化 IP 列表和定时 ping
+/** 后台初始化 ping：首轮探测不阻塞窗口显示 */
 async function initializePing() {
     try {
         await loadIpList();
         log('IP 列表加载完成');
-        setInterval(() => {
-            pingIp().catch(err => log(`Ping IP 失败: ${err.message}`));
-        }, 30 * 1000);
         await pingIp();
         log('初始 Ping IP 完成');
     } catch (err) {
         log(`初始化 Ping 失败: ${err.message}`);
+    } finally {
+        startPingLoop(30 * 1000);
     }
 }
 
 // 状态监控表格页面
 serverApp.get('/', (req, res) => {
-    db.all(`SELECT * FROM ping_records ORDER BY timestamp DESC LIMIT 50`, (err, records) => {
+    db.all(`SELECT * FROM ping_records ORDER BY id DESC LIMIT 50`, (err, records) => {
         if (err) {
             log(`获取状态记录失败: ${err.message}`);
-            res.send('获取状态记录失败');
+            res.status(500).send('获取状态记录失败');
             return;
         }
         let html = `
@@ -102,24 +114,27 @@ serverApp.get('/', (req, res) => {
                     <th>IP</th>
                     <th>编号</th>
                     <th>时间</th>
-                    <th>状态</th>
+                    <th>占用状态</th>
+                    <th>在线</th>
                     <th>延迟 (ms)</th>
                 </tr>`;
-        records.forEach(record => {
-            const ipItem = getIpList().find(item => item.ip === record.ip);
+        (records || []).forEach((record) => {
+            const ipItem = getIpList().find((item) => item.ip === record.ip);
             const number = ipItem ? ipItem.number : '-';
             const statusText = record.status === 1 ? '使用中' : record.status === 2 ? '维修中' : '空闲中';
+            const onlineText = record.online === 1 ? '在线' : record.online === 0 ? '离线' : '-';
             html += `
                 <tr>
-                    <td>${record.ip}</td>
-                    <td>${number}</td>
-                    <td>${record.timestamp}</td>
+                    <td>${escapeHtml(record.ip)}</td>
+                    <td>${escapeHtml(number)}</td>
+                    <td>${escapeHtml(record.timestamp)}</td>
                     <td>${statusText}</td>
-                    <td>${record.latency || '-'}</td>
+                    <td>${onlineText}</td>
+                    <td>${escapeHtml(record.latency == null ? '-' : record.latency)}</td>
                 </tr>`;
         });
         html += `</table>`;
-        res.send(html);
+        res.type('html').send(html);
     });
 });
 
@@ -138,31 +153,45 @@ serverApp.get('/announce-prefix', listAnnouncePrefix);
 serverApp.get('/announce-prefix-pool', listAnnouncePrefixPool);
 serverApp.get('/announce-suffix', listAnnounceSuffix);
 serverApp.get('/announce-suffix-pool', listAnnounceSuffixPool);
+serverApp.get('/announce-numbers', listAnnounceNumbers);
+serverApp.get('/announce-digits', listAnnounceDigits);
+serverApp.get('/announce-units', listAnnounceUnits);
 
-async function startServer() {
-    // 启动 Express 服务器
+let httpServer = null;
+
+function startServer() {
     return new Promise((resolve, reject) => {
-        const server = serverApp.listen(0, () => {
+        // 仅绑定本机回环地址，避免局域网其他设备调用管理接口
+        const server = serverApp.listen(0, '127.0.0.1', () => {
+            httpServer = server;
             const port = server.address().port;
-            log(`服务器启动: http://localhost:${port}`);
+            log(`服务器启动: http://127.0.0.1:${port}`);
             global.serverPort = port;
             resolve(port);
-        }).on('error', (err) => {
+        });
+        server.on('error', (err) => {
             log(`服务器启动失败: ${err.message}`);
-            if (err.code === 'EADDRINUSE') {
-                log('端口被占用，尝试其他端口');
-                server.listen(0, () => {
-                    const port = server.address().port;
-                    log(`服务器启动: http://localhost:${port}`);
-                    global.serverPort = port;
-                    resolve(port);
-                });
-            } else {
-                reject(err);
-            }
+            reject(err);
         });
     });
 }
+
+// IPC 处理器：全局只注册一次，避免重复创建窗口时报错
+ipcMain.handle('get-port', () => global.serverPort);
+
+ipcMain.on('focus-window', () => {
+    const win = BrowserWindow.getFocusedWindow() || (global.mainWindow && !global.mainWindow.isDestroyed() ? global.mainWindow : null);
+    if (!win) return;
+    if (!win.isFocused()) win.focus();
+    win.webContents.focus();
+});
+
+ipcMain.on('toggle-dev-tools', () => {
+    const win = BrowserWindow.getFocusedWindow() || (global.mainWindow && !global.mainWindow.isDestroyed() ? global.mainWindow : null);
+    if (!win) return;
+    if (win.webContents.isDevToolsOpened()) win.webContents.closeDevTools();
+    else win.webContents.openDevTools();
+});
 
 function createWindow() {
     const win = new BrowserWindow({
@@ -175,7 +204,7 @@ function createWindow() {
             webSecurity: true,
             enableRemoteModule: false,
             backgroundThrottling: false,
-            spellcheck: false
+            spellcheck: false,
         },
         show: false,
         frame: true,
@@ -183,21 +212,16 @@ function createWindow() {
         alwaysOnTop: false,
         backgroundColor: '#ffffff',
         hasShadow: true,
-        thickFrame: true
+        thickFrame: true,
     });
 
     // 加载 index.html
     const indexPath = path.join(__dirname, '../public/index.html');
     log(`Loading file: ${indexPath}`);
-    win.loadFile(indexPath).catch(err => {
+    win.loadFile(indexPath).catch((err) => {
         log(`Failed to load index.html: ${err.message}`);
         console.error('Failed to load index.html:', err);
     });
-
-    // 开发环境下打开 DevTools
-    if (process.env.NODE_ENV === 'development') {
-        win.webContents.openDevTools();
-    }
 
     // 窗口准备好后显示
     win.once('ready-to-show', () => {
@@ -208,12 +232,12 @@ function createWindow() {
 
     // 添加窗口焦点管理
     win.on('focus', () => {
-        win.webContents.send('window-focused');
-        win.webContents.focus();
+        if (!win.isDestroyed()) win.webContents.send('window-focused');
+        if (!win.isDestroyed()) win.webContents.focus();
     });
 
     win.on('blur', () => {
-        win.webContents.send('window-blurred');
+        if (!win.isDestroyed()) win.webContents.send('window-blurred');
     });
 
     // 捕获渲染错误
@@ -224,80 +248,23 @@ function createWindow() {
     // 保存窗口引用
     global.mainWindow = win;
 
-    // 处理 IPC 消息
-    ipcMain.handle('get-port', () => {
-        return global.serverPort;
-    });
-
-    ipcMain.on('focus-window', () => {
-        if (!win.isFocused()) {
-            win.focus();
-            win.webContents.focus();
-        }
-    });
-
-    ipcMain.on('toggle-dev-tools', () => {
-        if (win.webContents.isDevToolsOpened()) {
-            win.webContents.closeDevTools();
-        } else {
-            win.webContents.openDevTools();
-        }
-    });
-
-    // 添加新的 IPC 消息处理
-    ipcMain.on('set-input-focus', (event, inputId) => {
-        win.webContents.executeJavaScript(`
-            (function() {
-                const element = document.getElementById('${inputId}');
-                if (element) {
-                    element.focus();
-                    element.click();
-                }
-            })();
-        `);
-    });
-
-    ipcMain.on('request-input-focus', () => {
-        win.webContents.executeJavaScript(`
-            (function() {
-                const activeElement = document.activeElement;
-                if (activeElement && (activeElement.tagName === 'INPUT' || activeElement.tagName === 'SELECT')) {
-                    activeElement.focus();
-                    activeElement.click();
-                }
-            })();
-        `);
-    });
-
-    // 添加 webContents 事件监听
-    win.webContents.on('did-finish-load', () => {
-        win.webContents.executeJavaScript(`
-            (function() {
-                document.addEventListener('focusin', (e) => {
-                    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
-                        window.api.setInputFocus(e.target.id);
-                    }
-                });
-            })();
-        `);
-    });
-
     return win;
 }
 
 app.whenReady().then(async () => {
     try {
         await startServer();
-        await initializePing();
+        // 先显示窗口，首轮 ping 在后台执行，避免离线机器多时首屏迟迟不出现
         createWindow();
-
-        app.on('activate', () => {
-            if (BrowserWindow.getAllWindows().length === 0) createWindow();
-        });
+        initializePing().catch((err) => log(`后台 Ping 初始化异常: ${err.message}`));
     } catch (err) {
         log(`主进程错误: ${err.message}`);
         console.error('Main process error:', err);
     }
+
+    app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
 });
 
 app.on('window-all-closed', () => {
@@ -305,10 +272,14 @@ app.on('window-all-closed', () => {
 });
 
 app.on('quit', () => {
-    if (serverApp._server) {
-        serverApp._server.close(() => {
-            log('服务器已关闭');
-        });
+    stopPingLoop();
+    if (httpServer) {
+        try {
+            httpServer.close(() => {
+                log('服务器已关闭');
+            });
+        } catch (_) {}
+        httpServer = null;
     }
     db.close((err) => {
         if (err) {

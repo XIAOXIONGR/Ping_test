@@ -31,6 +31,7 @@
             z-index: 1000;
             padding: 20px;
             box-sizing: border-box;
+            overflow-x: hidden;
             overflow-y: auto;
             max-height: 100vh;
             pointer-events: auto;
@@ -213,8 +214,17 @@
             margin-top: -8px;
             width: 16px;
             height: 16px;
-            background: url('loading.png') no-repeat center;
-            background-size: contain;
+            box-sizing: border-box;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: announce-spin 0.8s linear infinite;
+        }
+
+        @keyframes announce-spin {
+            to {
+                transform: rotate(360deg);
+            }
         }
 
         .announce-toggle-row {
@@ -403,11 +413,9 @@
             color: white;
         }
 
-        camara .title-icon {
-            background-image: url("camara.png");
-            background-repeat: no-repeat;
-            /* background-color: #cd1111; */
-            /* font-size: larger; */
+        .title-bar .title-icon {
+            display: block;
+            object-fit: contain;
             width: 20px;
             height: 20px;
             margin-left: 20px;
@@ -478,11 +486,12 @@
             position: absolute;
             bottom: 0;
             right: 0;
-            width: 8px;
-            height: 3px;
-            background-color: #4CAF50;
+            width: 16px;
+            height: 16px;
             cursor: se-resize;
-            z-index: 3;
+            z-index: 20;
+            background: linear-gradient(135deg, transparent 0 50%, #4CAF50 50% 100%);
+            touch-action: none;
         }
 
         .status-block {
@@ -511,7 +520,7 @@
             user-select: none;
             z-index: 10;
             overflow: hidden;
-            top: 40px;
+            top: 60px;
         }
 
         .block-resize-handle {
@@ -531,6 +540,12 @@
 
         .offline {
             background-color: #B0BEC5;
+        }
+
+        /* 人工状态为空闲、但 ping 不可达：淡化 + 虚线边框区分 */
+        .status-block.offline-unreachable {
+            opacity: 0.55;
+            border: 1px dashed #607D8B;
         }
 
         .repairing {
@@ -705,6 +720,716 @@
             color: #888;
             font-style: italic;
         }
+
+                /* ================================================================
+           iOS 26 控制中心风格 · 液态玻璃（冷调通透）
+           背景保持原有 #f0f0f0 不变
+           ================================================================ */
+        /* ---------------- 抽屉光影过渡（iOS 26 下拉/弹出） ---------------- */
+        .add-ip-drawer {
+            left: -430px;
+            background:
+                linear-gradient(165deg,
+                    rgba(252, 254, 255, 0.84) 0%,
+                    rgba(232, 241, 252, 0.74) 46%,
+                    rgba(214, 228, 245, 0.7) 100%);
+            -webkit-backdrop-filter: blur(30px) saturate(185%);
+            backdrop-filter: blur(30px) saturate(185%);
+            border-right: 1px solid rgba(255, 255, 255, 0.82);
+            opacity: 0;
+            transform: translateX(-26px) translateY(-12px) scale(0.94);
+            transform-origin: left top;
+            filter: blur(10px);
+            will-change: left, transform, opacity, filter;
+            box-shadow: 18px 0 40px rgba(24, 46, 82, 0.1);
+            transition:
+                left 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.62s cubic-bezier(0.34, 1.32, 0.64, 1),
+                opacity 0.34s ease,
+                filter 0.42s ease,
+                box-shadow 0.55s ease;
+        }
+
+        .add-ip-drawer.open {
+            left: 0;
+            opacity: 1;
+            transform: translateX(0) translateY(0) scale(1);
+            filter: blur(0);
+            box-shadow:
+                26px 0 70px rgba(24, 46, 82, 0.26),
+                0 0 0 1px rgba(255, 255, 255, 0.45),
+                0 0 42px rgba(120, 190, 255, 0.22),
+                inset -1px 0 0 rgba(255, 255, 255, 0.6),
+                inset 0 1px 0 rgba(255, 255, 255, 0.92);
+        }
+
+        /* 打开时一道斜向高光扫过玻璃表面（光影过渡） */
+        .add-ip-drawer::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 5;
+            background: linear-gradient(
+                105deg,
+                rgba(255, 255, 255, 0) 30%,
+                rgba(255, 255, 255, 0.62) 46%,
+                rgba(186, 220, 255, 0.36) 54%,
+                rgba(255, 255, 255, 0) 68%
+            );
+            transform: translateX(-130%);
+            opacity: 0;
+        }
+
+        .add-ip-drawer.open::before {
+            animation: drawer-light-sweep 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        @keyframes drawer-light-sweep {
+            0% { transform: translateX(-130%); opacity: 0; }
+            16% { opacity: 0.95; }
+            100% { transform: translateX(130%); opacity: 0; }
+        }
+
+        /* 抽屉背后的压暗 + 模糊遮罩，随抽屉一起亮起 */
+        .drawer-scrim {
+            position: fixed;
+            inset: 0;
+            z-index: 999;
+            opacity: 0;
+            pointer-events: none;
+            background: rgba(18, 30, 48, 0.2);
+            -webkit-backdrop-filter: blur(0px) saturate(100%);
+            backdrop-filter: blur(0px) saturate(100%);
+            transition: opacity 0.45s ease, backdrop-filter 0.45s ease, -webkit-backdrop-filter 0.45s ease;
+        }
+
+        .add-ip-drawer.open ~ .drawer-scrim {
+            opacity: 1;
+            pointer-events: auto;
+            -webkit-backdrop-filter: blur(10px) saturate(120%);
+            backdrop-filter: blur(10px) saturate(120%);
+        }
+
+        .add-ip-drawer h1 {
+            color: #16263a;
+            font-size: 22px;
+            letter-spacing: 0.5px;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+        }
+
+        .add-ip-drawer h2 {
+            color: #223a56;
+            font-size: 15px;
+            letter-spacing: 0.4px;
+        }
+
+        /* ---------------- 滚动条：简洁细条（无水滴效果） ---------------- */
+        .add-ip-drawer::-webkit-scrollbar,
+        .ip-list-scroll-wrapper::-webkit-scrollbar,
+        .idle-down-log-masonry::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .add-ip-drawer::-webkit-scrollbar-track,
+        .ip-list-scroll-wrapper::-webkit-scrollbar-track,
+        .idle-down-log-masonry::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .add-ip-drawer::-webkit-scrollbar-thumb,
+        .ip-list-scroll-wrapper::-webkit-scrollbar-thumb,
+        .idle-down-log-masonry::-webkit-scrollbar-thumb {
+            background: #bdbdbd;
+            border-radius: 4px;
+        }
+
+        .add-ip-drawer::-webkit-scrollbar-thumb:hover,
+        .ip-list-scroll-wrapper::-webkit-scrollbar-thumb:hover,
+        .idle-down-log-masonry::-webkit-scrollbar-thumb:hover {
+            background: #9e9e9e;
+        }
+
+        .add-ip-drawer::-webkit-scrollbar-thumb:active,
+        .ip-list-scroll-wrapper::-webkit-scrollbar-thumb:active,
+        .idle-down-log-masonry::-webkit-scrollbar-thumb:active {
+            background: #9e9e9e;
+        }
+
+        .add-ip-drawer::-webkit-scrollbar-corner {
+            background: transparent;
+        }
+
+        /* ---------------- 表单卡片 / 输入框 ---------------- */
+        .form-container {
+            background: linear-gradient(150deg, rgba(255, 255, 255, 0.66), rgba(224, 236, 250, 0.46));
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 18px;
+            box-shadow:
+                0 10px 28px rgba(31, 56, 94, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.95),
+                inset 0 -10px 18px rgba(120, 168, 230, 0.08);
+        }
+
+        .form-container input[type="text"],
+        .form-container input[type="number"],
+        .form-container select {
+            width: 100%;
+            margin-right: 0;
+            padding: 8px 11px;
+            border-radius: 11px;
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.76), rgba(228, 238, 251, 0.58));
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            color: #1f3042;
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.98),
+                inset 0 2px 6px rgba(31, 70, 130, 0.08),
+                0 1px 0 rgba(255, 255, 255, 0.7);
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.25s ease, background 0.25s ease;
+            box-sizing: border-box;
+        }
+
+        .form-container input[type="text"]:focus,
+        .form-container input[type="number"]:focus,
+        .form-container select:focus {
+            border-color: rgba(10, 132, 255, 0.68);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.98),
+                0 0 0 4px rgba(10, 132, 255, 0.16),
+                0 6px 18px rgba(10, 132, 255, 0.16);
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.9), rgba(230, 240, 253, 0.7));
+        }
+
+        .form-container input::placeholder {
+            color: rgba(60, 86, 116, 0.55);
+        }
+
+        .form-container input[type="checkbox"],
+        .form-container input[type="radio"] {
+            accent-color: #0a84ff;
+            width: auto;
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        .ip-list-scroll-wrapper {
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.42);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+
+        #ipList th {
+            background: rgba(232, 241, 252, 0.86);
+            color: #223a56;
+            box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+        }
+
+        #ipList td {
+            border-bottom: 1px solid rgba(70, 112, 168, 0.14);
+            color: #203247;
+        }
+
+        /* ---------------- 液态玻璃按钮（iOS 控制中心蓝调） ---------------- */
+        .form-container button,
+        .ip-batch-delete-btn,
+        .ip-delete-btn,
+        .idle-down-log-header button,
+        .idle-down-log-read-btn,
+        .app-confirm-actions button {
+            position: relative;
+            isolation: isolate;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.72);
+            border-radius: 14px;
+            padding: 10px 16px;
+            min-height: 38px;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            color: #fff;
+            cursor: pointer;
+            white-space: nowrap;
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.54) 0%,
+                    rgba(128, 206, 255, 0.48) 32%,
+                    rgba(10, 132, 255, 0.74) 70%,
+                    rgba(0, 96, 218, 0.8) 100%);
+            -webkit-backdrop-filter: blur(18px) saturate(190%);
+            backdrop-filter: blur(18px) saturate(190%);
+            box-shadow:
+                0 8px 22px rgba(10, 132, 255, 0.3),
+                0 2px 6px rgba(0, 48, 120, 0.18),
+                inset 0 1px 0 rgba(255, 255, 255, 0.96),
+                inset 0 10px 14px -8px rgba(255, 255, 255, 0.74),
+                inset 0 -12px 16px -8px rgba(0, 54, 140, 0.42);
+            text-shadow: 0 1px 2px rgba(0, 48, 120, 0.42);
+            transition:
+                transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.28s ease,
+                filter 0.22s ease,
+                background 0.28s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .form-container button::after,
+        .ip-batch-delete-btn::after,
+        .ip-delete-btn::after,
+        .idle-down-log-header button::after,
+        .idle-down-log-read-btn::after,
+        .app-confirm-actions button::after {
+            content: '';
+            position: absolute;
+            left: 7%;
+            right: 7%;
+            top: 2px;
+            height: 42%;
+            border-radius: 999px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.06));
+            z-index: -1;
+            pointer-events: none;
+            opacity: 0.82;
+            transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .form-container button:hover,
+        .ip-batch-delete-btn:hover,
+        .ip-delete-btn:hover,
+        .idle-down-log-header button:hover,
+        .idle-down-log-read-btn:hover,
+        .app-confirm-actions button:hover {
+            transform: translateY(-1.5px) scale(1.015);
+            filter: saturate(1.12) brightness(1.04);
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.64) 0%,
+                    rgba(148, 216, 255, 0.54) 32%,
+                    rgba(24, 144, 255, 0.8) 70%,
+                    rgba(0, 108, 236, 0.86) 100%);
+            box-shadow:
+                0 12px 28px rgba(10, 132, 255, 0.38),
+                0 3px 8px rgba(0, 48, 120, 0.22),
+                0 0 24px rgba(70, 168, 255, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 1),
+                inset 0 12px 16px -8px rgba(255, 255, 255, 0.84),
+                inset 0 -12px 16px -8px rgba(0, 54, 140, 0.46);
+        }
+
+        .form-container button:hover::after,
+        .ip-batch-delete-btn:hover::after,
+        .ip-delete-btn:hover::after,
+        .idle-down-log-header button:hover::after,
+        .idle-down-log-read-btn:hover::after,
+        .app-confirm-actions button:hover::after {
+            opacity: 0.96;
+            transform: translateY(1px) scaleX(0.96);
+        }
+
+        .form-container button:active,
+        .ip-batch-delete-btn:active,
+        .ip-delete-btn:active,
+        .idle-down-log-header button:active,
+        .idle-down-log-read-btn:active,
+        .app-confirm-actions button:active {
+            transform: translateY(0.5px) scale(0.965);
+            filter: saturate(1.06) brightness(0.98);
+            box-shadow:
+                0 4px 12px rgba(10, 132, 255, 0.3),
+                inset 0 2px 6px rgba(0, 48, 120, 0.34),
+                inset 0 -4px 10px rgba(255, 255, 255, 0.36);
+            transition-duration: 0.09s;
+        }
+
+        .form-container button:focus-visible,
+        .ip-batch-delete-btn:focus-visible,
+        .ip-delete-btn:focus-visible,
+        .idle-down-log-header button:focus-visible,
+        .idle-down-log-read-btn:focus-visible,
+        .app-confirm-actions button:focus-visible,
+        .add-ip-toggle:focus-visible {
+            outline: none;
+            box-shadow:
+                0 0 0 3px rgba(255, 255, 255, 0.92),
+                0 0 0 6px rgba(10, 132, 255, 0.45),
+                0 8px 22px rgba(10, 132, 255, 0.3);
+        }
+
+        .form-container button:disabled {
+            cursor: not-allowed;
+            filter: grayscale(0.25) saturate(0.7);
+            opacity: 0.72;
+            transform: none;
+        }
+
+        .form-container button.loading {
+            padding-left: 40px;
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.48) 0%,
+                    rgba(132, 204, 255, 0.46) 38%,
+                    rgba(10, 132, 255, 0.68) 100%);
+        }
+
+        .form-container button.loading::before {
+            border: 2px solid rgba(255, 255, 255, 0.42);
+            border-top-color: #fff;
+            z-index: 1;
+        }
+
+        /* 次级 / 透明玻璃按钮 */
+        .button-group button:nth-child(2),
+        .btn-glass-clear,
+        #appConfirmCancel,
+        .idle-down-log-read-btn {
+            color: #1d3a5a;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.84) 0%,
+                    rgba(228, 239, 252, 0.62) 55%,
+                    rgba(205, 224, 246, 0.56) 100%);
+            border-color: rgba(255, 255, 255, 0.9);
+            box-shadow:
+                0 6px 18px rgba(31, 70, 130, 0.16),
+                inset 0 1px 0 rgba(255, 255, 255, 1),
+                inset 0 8px 12px -6px rgba(255, 255, 255, 0.88),
+                inset 0 -8px 12px -6px rgba(110, 160, 220, 0.28);
+        }
+
+        .button-group button:nth-child(2):hover,
+        .btn-glass-clear:hover,
+        #appConfirmCancel:hover,
+        .idle-down-log-read-btn:hover {
+            color: #142f4c;
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.94) 0%,
+                    rgba(234, 243, 254, 0.76) 55%,
+                    rgba(212, 230, 250, 0.66) 100%);
+            box-shadow:
+                0 10px 24px rgba(31, 70, 130, 0.22),
+                inset 0 1px 0 rgba(255, 255, 255, 1),
+                inset 0 8px 12px -6px rgba(255, 255, 255, 0.96),
+                inset 0 -8px 12px -6px rgba(110, 160, 220, 0.34);
+        }
+
+        /* 危险操作：iOS 红玻璃 */
+        .ip-delete-btn,
+        .ip-batch-delete-btn {
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.48) 0%,
+                    rgba(255, 150, 140, 0.5) 36%,
+                    rgba(255, 69, 58, 0.74) 72%,
+                    rgba(214, 38, 28, 0.8) 100%);
+            box-shadow:
+                0 8px 20px rgba(214, 38, 28, 0.28),
+                inset 0 1px 0 rgba(255, 255, 255, 0.94),
+                inset 0 10px 14px -8px rgba(255, 255, 255, 0.72),
+                inset 0 -12px 16px -8px rgba(140, 18, 10, 0.42);
+            text-shadow: 0 1px 2px rgba(130, 18, 10, 0.42);
+        }
+
+        .ip-delete-btn:hover,
+        .ip-batch-delete-btn:hover {
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.58) 0%,
+                    rgba(255, 160, 150, 0.56) 36%,
+                    rgba(255, 78, 66, 0.82) 72%,
+                    rgba(222, 44, 34, 0.86) 100%);
+            box-shadow:
+                0 12px 26px rgba(214, 38, 28, 0.36),
+                0 0 22px rgba(255, 100, 88, 0.36),
+                inset 0 1px 0 rgba(255, 255, 255, 0.98),
+                inset 0 12px 16px -8px rgba(255, 255, 255, 0.82),
+                inset 0 -12px 16px -8px rgba(140, 18, 10, 0.46);
+        }
+
+        .ip-delete-btn {
+            min-height: 28px;
+            padding: 4px 12px;
+            font-size: 12px;
+            border-radius: 10px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        #ipList th:last-child,
+        #ipList td:last-child {
+            white-space: nowrap;
+            width: 1%;
+            text-align: center;
+        }
+
+        /* ---------------- 抽屉弹出按钮：沿用原有小尺寸，仅换玻璃质感 ---------------- */
+        .add-ip-toggle {
+            position: fixed;
+            top: 50%;
+            left: 2px;
+            margin-top: -20px;
+            width: auto;
+            height: auto;
+            padding: 5px 2px;
+            border-radius: 0 5px 5px 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 700;
+            line-height: 1;
+            color: #fff;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.74);
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.72) 0%,
+                    rgba(150, 214, 255, 0.55) 32%,
+                    rgba(10, 132, 255, 0.78) 72%,
+                    rgba(0, 92, 210, 0.86) 100%);
+            -webkit-backdrop-filter: blur(18px) saturate(190%);
+            backdrop-filter: blur(18px) saturate(190%);
+            text-shadow: 0 1px 2px rgba(0, 48, 120, 0.45);
+            box-shadow:
+                0 6px 18px rgba(10, 132, 255, 0.32),
+                0 0 18px rgba(90, 180, 255, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.96),
+                inset 0 8px 12px -6px rgba(255, 255, 255, 0.68),
+                inset 0 -10px 14px -6px rgba(0, 54, 140, 0.52);
+            transition:
+                transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.28s ease,
+                filter 0.22s ease;
+        }
+
+        .add-ip-toggle:hover {
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.82) 0%,
+                    rgba(166, 222, 255, 0.62) 32%,
+                    rgba(24, 144, 255, 0.84) 72%,
+                    rgba(0, 104, 228, 0.9) 100%);
+            transform: translateX(2px) scale(1.04);
+            box-shadow:
+                0 8px 22px rgba(10, 132, 255, 0.4),
+                0 0 24px rgba(90, 180, 255, 0.45),
+                inset 0 1px 0 rgba(255, 255, 255, 1),
+                inset 0 8px 12px -6px rgba(255, 255, 255, 0.76),
+                inset 0 -10px 14px -6px rgba(0, 54, 140, 0.56);
+        }
+
+        .add-ip-toggle:active {
+            transform: translateX(1px) scale(0.94);
+            box-shadow:
+                0 3px 10px rgba(10, 132, 255, 0.34),
+                inset 0 3px 8px rgba(0, 44, 120, 0.42),
+                inset 0 -4px 10px rgba(255, 255, 255, 0.36);
+        }
+
+        /* ---------------- 液态玻璃拨动开关 ---------------- */
+        .announce-toggle-switch {
+            width: 50px;
+            height: 28px;
+        }
+
+        .announce-toggle-slider {
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.58), rgba(196, 214, 236, 0.52));
+            border: 1px solid rgba(255, 255, 255, 0.88);
+            box-shadow:
+                inset 0 2px 5px rgba(40, 74, 120, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.92),
+                0 2px 6px rgba(31, 70, 130, 0.14);
+            transition: background 0.28s ease, box-shadow 0.28s ease;
+            overflow: hidden;
+        }
+
+        .announce-toggle-slider::before {
+            width: 22px;
+            height: 22px;
+            left: 2px;
+            top: 2px;
+            background:
+                radial-gradient(circle at 34% 28%, #ffffff 0%, rgba(255, 255, 255, 0.94) 36%, rgba(236, 244, 255, 0.92) 100%);
+            box-shadow:
+                0 3px 8px rgba(30, 70, 130, 0.3),
+                0 1px 1px rgba(255, 255, 255, 0.92),
+                inset 0 -2px 3px rgba(150, 190, 240, 0.5);
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+        }
+
+        .announce-toggle-switch input:checked + .announce-toggle-slider {
+            background:
+                linear-gradient(160deg, rgba(160, 220, 255, 0.78), rgba(30, 144, 255, 0.84) 55%, rgba(0, 110, 232, 0.88));
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.82),
+                inset 0 2px 6px rgba(0, 48, 130, 0.3),
+                0 4px 12px rgba(10, 132, 255, 0.34),
+                0 0 18px rgba(90, 175, 255, 0.34);
+        }
+
+        .announce-toggle-switch input:checked + .announce-toggle-slider::before {
+            transform: translateX(22px);
+            box-shadow:
+                0 3px 8px rgba(0, 48, 130, 0.38),
+                0 1px 1px rgba(255, 255, 255, 0.96),
+                inset 0 -2px 3px rgba(150, 190, 240, 0.55);
+        }
+
+        .announce-toggle-switch input:focus-visible + .announce-toggle-slider {
+            outline: none;
+            box-shadow:
+                0 0 0 3px rgba(255, 255, 255, 0.92),
+                0 0 0 6px rgba(10, 132, 255, 0.42);
+        }
+
+        .announce-toggle-row:active .announce-toggle-slider::before {
+            width: 24px;
+        }
+
+        /* ---------------- 确认弹窗 / 下机记录 / Toast ---------------- */
+        .app-confirm-overlay {
+            background: rgba(14, 24, 40, 0.22);
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+        }
+
+        .app-confirm-box {
+            background: linear-gradient(155deg, rgba(252, 254, 255, 0.86), rgba(228, 238, 250, 0.76));
+            -webkit-backdrop-filter: blur(26px) saturate(180%);
+            backdrop-filter: blur(26px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.88);
+            border-radius: 22px;
+            box-shadow:
+                0 24px 60px rgba(20, 40, 72, 0.26),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+        }
+
+        .app-confirm-box p {
+            color: #1f3348;
+        }
+
+        .app-confirm-actions button.primary {
+            color: #fff;
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.54) 0%,
+                    rgba(128, 206, 255, 0.48) 32%,
+                    rgba(10, 132, 255, 0.74) 70%,
+                    rgba(0, 96, 218, 0.8) 100%);
+            border-color: rgba(255, 255, 255, 0.72);
+            box-shadow:
+                0 8px 22px rgba(10, 132, 255, 0.34),
+                inset 0 1px 0 rgba(255, 255, 255, 0.96),
+                inset 0 10px 14px -8px rgba(255, 255, 255, 0.74),
+                inset 0 -12px 16px -8px rgba(0, 54, 140, 0.42);
+        }
+
+        .app-confirm-actions button.primary:hover {
+            color: #fff;
+            background:
+                linear-gradient(160deg,
+                    rgba(255, 255, 255, 0.64) 0%,
+                    rgba(148, 216, 255, 0.54) 32%,
+                    rgba(24, 144, 255, 0.8) 70%,
+                    rgba(0, 108, 236, 0.86) 100%);
+            box-shadow:
+                0 12px 28px rgba(10, 132, 255, 0.38),
+                0 0 24px rgba(70, 168, 255, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 1),
+                inset 0 12px 16px -8px rgba(255, 255, 255, 0.84),
+                inset 0 -12px 16px -8px rgba(0, 54, 140, 0.46);
+        }
+
+        .idle-down-log-panel {
+            background: linear-gradient(155deg, rgba(252, 254, 255, 0.7), rgba(226, 238, 252, 0.48));
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            backdrop-filter: blur(24px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.82);
+            border-radius: 18px;
+            box-shadow:
+                0 16px 40px rgba(24, 46, 82, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.96);
+        }
+
+        .idle-down-log-header {
+            background: linear-gradient(135deg, rgba(86, 132, 186, 0.72), rgba(44, 78, 122, 0.66));
+            text-shadow: 0 1px 2px rgba(0, 32, 80, 0.28);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.42);
+        }
+
+        .idle-down-log-card {
+            background: linear-gradient(150deg, rgba(255, 255, 255, 0.74), rgba(226, 238, 252, 0.54));
+            border: 1px solid rgba(255, 255, 255, 0.78);
+            border-left: 3px solid rgba(10, 132, 255, 0.68);
+            border-radius: 12px;
+            box-shadow:
+                0 4px 12px rgba(31, 70, 130, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.92);
+        }
+
+        .idle-down-log-card .num {
+            color: #0a6cd6;
+        }
+
+        .idle-down-log-card .msg {
+            color: #384b60;
+        }
+
+        .idle-down-log-card .time {
+            color: rgba(70, 96, 126, 0.75);
+        }
+
+        .idle-down-log-read-btn {
+            border-radius: 10px;
+            min-height: 28px;
+            padding: 4px 8px;
+            font-size: 11px;
+        }
+
+        .app-toast {
+            background: linear-gradient(155deg, rgba(252, 254, 255, 0.86), rgba(226, 238, 252, 0.76));
+            -webkit-backdrop-filter: blur(22px) saturate(180%);
+            backdrop-filter: blur(22px) saturate(180%);
+            color: #1b334d;
+            border: 1px solid rgba(255, 255, 255, 0.88);
+            border-radius: 16px;
+            box-shadow:
+                0 14px 34px rgba(24, 46, 82, 0.22),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+        }
+
+        .app-toast.error {
+            background: linear-gradient(155deg, rgba(255, 130, 122, 0.88), rgba(214, 48, 38, 0.84));
+            color: #fff;
+        }
+
+        .lottery-result-panel {
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.4);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+        }
+
+        .lottery-result-title {
+            background: rgba(228, 239, 252, 0.66);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.74);
+            color: #223a56;
+        }
+
+        .lottery-result-list li {
+            background: rgba(255, 255, 255, 0.68);
+            border-left: 3px solid rgba(10, 132, 255, 0.7);
+            color: #203247;
+            border-radius: 10px;
+        }
     </style>
 </head>
 
@@ -719,7 +1444,7 @@
     <div class="container">
         <div class="status-container" id="statusContainer">
             <div class="title-bar" id="titleBar">
-                <img class="title-icon" id="titleIcon" src="camaracamara.png">
+                <img class="title-icon" id="titleIcon" src="camara.png">
                 <div class="title-text" id="titleText">默认标题</div>
                 <div class="status-indicators">
                     <div class="indicator">
@@ -824,7 +1549,7 @@
                     <span class="announce-toggle-slider" aria-hidden="true"></span>
                 </span>
             </div>
-            <p style="margin:0 0 8px 0;font-size:12px;color:#666;">预录顺序：<strong>片头</strong> → <strong>prefix</strong> → <strong>TTS 编号</strong>（或 numbers/）→ <strong>suffix</strong>。每段均可选：<strong>根目录</strong> <code style="font-size:11px;">announce/</code> 下 <code style="font-size:11px;">pre*.mp3</code>、<code style="font-size:11px;">prefix*.mp3</code>、<code style="font-size:11px;">suffix*.mp3</code>；或对应子文件夹 <code style="font-size:11px;">pre_pool</code>、<code style="font-size:11px;">prefix_pool</code>、<code style="font-size:11px;">suffix_pool</code> 内任意 <code style="font-size:11px;">.mp3</code>。</p>
+            <p style="margin:0 0 8px 0;font-size:12px;color:#666;">播报顺序：<strong>片头</strong> → <strong>prefix</strong> → <strong>编号（中文数值读法）</strong> → <strong>suffix</strong>，全部为预录音频依次播放（不再调用系统 TTS）。片头 / prefix / suffix 可选 <code style="font-size:11px;">announce/</code> 根目录的 <code style="font-size:11px;">pre*.mp3</code>、<code style="font-size:11px;">prefix*.mp3</code>、<code style="font-size:11px;">suffix*.mp3</code>，或 <code style="font-size:11px;">pre_pool</code>、<code style="font-size:11px;">prefix_pool</code>、<code style="font-size:11px;">suffix_pool</code> 内任意 <code style="font-size:11px;">.mp3</code>；数字音频放在 <code style="font-size:11px;">digits/</code> 下（<code style="font-size:11px;">0.wav</code>～<code style="font-size:11px;">9.wav</code>），单位音频放在 <code style="font-size:11px;">units/</code> 下（<code style="font-size:11px;">shi.wav</code>、<code style="font-size:11px;">bai.wav</code>、<code style="font-size:11px;">ling.wav</code>），均兼容 <code style="font-size:11px;">.mp3</code> 且 wav 优先。编号按中文数值读法（1～3 位：去前导零、固定读“一十”、中间零读“零”；超过 3 位按逐位读）拼接，已识别数字音频 <strong id="announceDigitsCount">0</strong>/10，已识别单位音频 <strong id="announceUnitsCount">0</strong>/3。</p>
             <label for="announcePreFileSelect" style="font-size:13px;color:#444;">片头（pre* / pre_pool）</label>
             <select id="announcePreFileSelect">
                 <option value="root:pre.mp3">pre.mp3</option>
@@ -840,25 +1565,7 @@
             <div style="margin-top:8px">
                 <button type="button" id="btnRefreshAnnouncePres" onclick="loadAnnounceAudioSelects(true)">刷新预录音轨列表</button>
             </div>
-            <label style="display:flex;flex-direction:row;align-items:center;flex-wrap:nowrap;gap:8px;margin:10px 0;font-size:13px;color:#444;cursor:pointer;user-select:none;">
-                <input type="checkbox" id="announceMiddleTts" checked style="flex-shrink:0;margin:0;width:auto;vertical-align:middle;">
-                <span style="white-space:nowrap;line-height:1.35;">编号用系统 TTS 朗读</span>
-            </label>
-            <label for="announceModeSelect" style="font-size:13px;color:#444;">播报方式</label>
-            <select id="announceModeSelect">
-                <option value="tts">本机 TTS（网页朗读）</option>
-                <option value="audio">预录音频（仅拼接文件）</option>
-                <option value="audio_tts" selected>预录优先，缺文件时回退 TTS</option>
-            </select>
-            <label for="announceVoiceSelect" style="font-size:13px;color:#444;display:block;margin-top:10px;">TTS 音色（读编号 / 整段回退时用）</label>
-            <select id="announceVoiceSelect">
-                <option value="">系统默认</option>
-            </select>
-            <label for="announceTtsVolumeSlider" style="font-size:13px;color:#444;display:block;margin-top:10px;">TTS 音量 <span id="announceTtsVolumePct">100%</span></label>
-            <input type="range" id="announceTtsVolumeSlider" min="0" max="100" value="100" step="5" style="width:calc(100% - 15px);margin-bottom:4px;">
-            <!-- <p style="margin:0;font-size:11px;color:#666;">网页 TTS 最大为 100%；若仍偏小请提高 Windows 系统音量或扬声器。</p> -->
             <div class="button-group" style="margin-top:8px">
-                <button type="button" id="btnRefreshVoices" onclick="refreshAnnounceVoices()">刷新语音列表</button>
                 <button type="button" id="btnTestAnnounce" onclick="testAnnounceVoice()">试听</button>
             </div>
         </div>
@@ -873,6 +1580,7 @@
             </div>
         </div>
     </div>
+    <div class="drawer-scrim" id="drawerScrim" onclick="toggleAddIpDrawer()"></div>
     <button class="add-ip-toggle" id="addIpToggle" onclick="toggleAddIpDrawer()">></button>
 
     <div id="appConfirmOverlay" class="app-confirm-overlay" aria-hidden="true">
@@ -893,17 +1601,12 @@
         /** 最近一次 /status 返回的完整列表，供抽奖等功能使用 */
         let latestStatusList = [];
 
-        const ANNOUNCE_VOICE_STORAGE_KEY = 'announceTtsVoiceURI';
-        /** 0～1，存 localStorage 字符串如 "1" 或 "0.85" */
-        const ANNOUNCE_TTS_VOLUME_KEY = 'announceTtsVolume';
-        const ANNOUNCE_MODE_STORAGE_KEY = 'announceMode';
-        const ANNOUNCE_MIDDLE_TTS_KEY = 'announceMiddleTts';
         const ANNOUNCE_ENABLED_KEY = 'announceEnabled';
         /** 旧版仅根目录文件名，迁移到 announcePreSelection */
         const ANNOUNCE_PRE_FILE_KEY = 'announcePreFilename';
-        const ANNOUNCE_PRE_SELECTION_KEY = 'announcePreSelection';
-        const ANNOUNCE_PREFIX_SELECTION_KEY = 'announcePrefixSelection';
-        const ANNOUNCE_SUFFIX_SELECTION_KEY = 'announceSuffixSelection';
+        const ANNOUNCE_PRE_SELECTION_KEY = 'announcePreSelectionV2';
+        const ANNOUNCE_PREFIX_SELECTION_KEY = 'announcePrefixSelectionV2';
+        const ANNOUNCE_SUFFIX_SELECTION_KEY = 'announceSuffixSelectionV2';
 
         let announcePreRootList = [];
         let announcePrePoolList = [];
@@ -911,6 +1614,10 @@
         let announcePrefixPoolList = [];
         let announceSuffixRootList = [];
         let announceSuffixPoolList = [];
+        /** digits/ 下预录数字音频：数字 0–9 → 文件名（同一数字有 wav 与 mp3 时优先 wav） */
+        let announceDigitFileMap = new Map();
+        /** units/ 下预录单位音频：shi / bai / ling → 文件名（wav 优先） */
+        let announceUnitFileMap = new Map();
 
         function parsePreSelection(raw) {
             if (!raw || typeof raw !== 'string') return null;
@@ -929,9 +1636,10 @@
             let sel = parsePreSelection(raw);
             if (sel && sel.kind === 'root' && announcePreRootList.includes(sel.file)) return sel;
             if (sel && sel.kind === 'pool' && announcePrePoolList.includes(sel.file)) return sel;
+            if (announcePrePoolList.length >= 3) return { kind: 'pool', file: announcePrePoolList[2] };
+            if (announcePrePoolList.length) return { kind: 'pool', file: announcePrePoolList[0] };
             if (announcePreRootList.includes('pre.mp3')) return { kind: 'root', file: 'pre.mp3' };
             if (announcePreRootList.length) return { kind: 'root', file: announcePreRootList[0] };
-            if (announcePrePoolList.length) return { kind: 'pool', file: announcePrePoolList[0] };
             return { kind: 'root', file: 'pre.mp3' };
         }
 
@@ -953,6 +1661,8 @@
             let sel = parsePreSelection(raw);
             if (sel && sel.kind === 'root' && announcePrefixRootList.includes(sel.file)) return sel;
             if (sel && sel.kind === 'pool' && announcePrefixPoolList.includes(sel.file)) return sel;
+            if (announcePrefixPoolList.includes('prefix02.mp3')) return { kind: 'pool', file: 'prefix02.mp3' };
+            if (announcePrefixRootList.includes('prefix02.mp3')) return { kind: 'root', file: 'prefix02.mp3' };
             if (announcePrefixRootList.includes('prefix.mp3')) return { kind: 'root', file: 'prefix.mp3' };
             if (announcePrefixRootList.length) return { kind: 'root', file: announcePrefixRootList[0] };
             if (announcePrefixPoolList.length) return { kind: 'pool', file: announcePrefixPoolList[0] };
@@ -964,6 +1674,8 @@
             let sel = parsePreSelection(raw);
             if (sel && sel.kind === 'root' && announceSuffixRootList.includes(sel.file)) return sel;
             if (sel && sel.kind === 'pool' && announceSuffixPoolList.includes(sel.file)) return sel;
+            if (announceSuffixPoolList.includes('suffix02.mp3')) return { kind: 'pool', file: 'suffix02.mp3' };
+            if (announceSuffixRootList.includes('suffix02.mp3')) return { kind: 'root', file: 'suffix02.mp3' };
             if (announceSuffixRootList.includes('suffix.mp3')) return { kind: 'root', file: 'suffix.mp3' };
             if (announceSuffixRootList.length) return { kind: 'root', file: announceSuffixRootList[0] };
             if (announceSuffixPoolList.length) return { kind: 'pool', file: announceSuffixPoolList[0] };
@@ -999,7 +1711,7 @@
         /**
          * 填充「根目录 + pool」下拉；storageKey 存 root:file 或 pool:file
          */
-        function fillAffixSelect(selectId, storageKey, rootFiles, poolFiles, rootOgLabel, poolOgLabel, defaultFile, extraCandidates) {
+        function fillAffixSelect(selectId, storageKey, rootFiles, poolFiles, rootOgLabel, poolOgLabel, defaultFile, defaultSelection, extraCandidates) {
             const sel = document.getElementById(selectId);
             if (!sel) return;
             sel.innerHTML = '';
@@ -1026,7 +1738,7 @@
             const saved = localStorage.getItem(storageKey);
             const candidates = [].concat(
                 extraCandidates || [],
-                [saved, rootFiles.includes(defaultFile) ? `root:${defaultFile}` : null, rootFiles.length ? `root:${rootFiles[0]}` : null, poolFiles.length ? `pool:${poolFiles[0]}` : null, `root:${defaultFile}`].filter(Boolean)
+                [saved, defaultSelection, rootFiles.includes(defaultFile) ? `root:${defaultFile}` : null, rootFiles.length ? `root:${rootFiles[0]}` : null, poolFiles.length ? `pool:${poolFiles[0]}` : null, `root:${defaultFile}`].filter(Boolean)
             );
             let picked = null;
             for (const c of candidates) {
@@ -1042,19 +1754,61 @@
             localStorage.setItem(storageKey, sel.value);
         }
 
+        /** 根据 /announce-digits 返回的文件名重建 数字 → 文件名 映射（wav 优先于 mp3） */
+        function rebuildAnnounceDigitMaps(files) {
+            announceDigitFileMap = new Map();
+            (Array.isArray(files) ? files : []).forEach((name) => {
+                const m = String(name).match(/^([0-9])\.(wav|mp3)$/i);
+                if (!m) return;
+                const digit = m[1];
+                const ext = m[2].toLowerCase();
+                const prev = announceDigitFileMap.get(digit);
+                if (prev && /\.wav$/i.test(prev) && ext === 'mp3') return;
+                announceDigitFileMap.set(digit, name);
+            });
+            updateAnnounceDigitsCountUi();
+        }
+
+        function updateAnnounceDigitsCountUi() {
+            const countEl = document.getElementById('announceDigitsCount');
+            if (countEl) countEl.textContent = String(announceDigitFileMap.size);
+        }
+
+        /** 根据 /announce-units 返回的文件名重建 单位 → 文件名 映射（wav 优先于 mp3） */
+        function rebuildAnnounceUnitMaps(files) {
+            announceUnitFileMap = new Map();
+            (Array.isArray(files) ? files : []).forEach((name) => {
+                const m = String(name).match(/^(shi|bai|ling)\.(wav|mp3)$/i);
+                if (!m) return;
+                const unit = m[1].toLowerCase();
+                const ext = m[2].toLowerCase();
+                const prev = announceUnitFileMap.get(unit);
+                if (prev && /\.wav$/i.test(prev) && ext === 'mp3') return;
+                announceUnitFileMap.set(unit, name);
+            });
+            updateAnnounceUnitsCountUi();
+        }
+
+        function updateAnnounceUnitsCountUi() {
+            const countEl = document.getElementById('announceUnitsCount');
+            if (countEl) countEl.textContent = String(announceUnitFileMap.size);
+        }
+
         async function loadAnnounceAudioSelects(showToastOnOk) {
             if (!serverPort) {
                 if (showToastOnOk) showToast('请先等待服务就绪', true);
                 return;
             }
             try {
-                const [rPre, rPreP, rPx, rPxP, rSx, rSxP] = await Promise.all([
+                const [rPre, rPreP, rPx, rPxP, rSx, rSxP, rDigits, rUnits] = await Promise.all([
                     fetch(`http://localhost:${serverPort}/announce-pres`),
                     fetch(`http://localhost:${serverPort}/announce-pre-pool`),
                     fetch(`http://localhost:${serverPort}/announce-prefix`),
                     fetch(`http://localhost:${serverPort}/announce-prefix-pool`),
                     fetch(`http://localhost:${serverPort}/announce-suffix`),
                     fetch(`http://localhost:${serverPort}/announce-suffix-pool`),
+                    fetch(`http://localhost:${serverPort}/announce-digits`),
+                    fetch(`http://localhost:${serverPort}/announce-units`),
                 ]);
                 const dPre = await rPre.json();
                 const dPreP = await rPreP.json();
@@ -1062,6 +1816,8 @@
                 const dPxP = await rPxP.json();
                 const dSx = await rSx.json();
                 const dSxP = await rSxP.json();
+                const dDigits = await rDigits.json();
+                const dUnits = await rUnits.json();
 
                 announcePreRootList = Array.isArray(dPre.files) ? dPre.files : [];
                 announcePrePoolList = Array.isArray(dPreP.files) ? dPreP.files : [];
@@ -1069,9 +1825,14 @@
                 announcePrefixPoolList = Array.isArray(dPxP.files) ? dPxP.files : [];
                 announceSuffixRootList = Array.isArray(dSx.files) ? dSx.files : [];
                 announceSuffixPoolList = Array.isArray(dSxP.files) ? dSxP.files : [];
+                rebuildAnnounceDigitMaps(dDigits.files);
+                rebuildAnnounceUnitMaps(dUnits.files);
 
                 const legacy = localStorage.getItem(ANNOUNCE_PRE_FILE_KEY);
                 const legacyCand = legacy ? [`root:${legacy}`] : [];
+                const defaultPreSelection = announcePrePoolList.length >= 3
+                    ? `pool:${announcePrePoolList[2]}`
+                    : (announcePrePoolList.length ? `pool:${announcePrePoolList[0]}` : 'root:pre.mp3');
                 fillAffixSelect(
                     'announcePreFileSelect',
                     ANNOUNCE_PRE_SELECTION_KEY,
@@ -1080,10 +1841,14 @@
                     '根目录 announce/（pre*.mp3）',
                     '文件夹 announce/pre_pool/',
                     'pre.mp3',
+                    defaultPreSelection,
                     legacyCand
                 );
                 if (legacy) localStorage.removeItem(ANNOUNCE_PRE_FILE_KEY);
 
+                const defaultPrefixSelection = announcePrefixPoolList.includes('prefix02.mp3')
+                    ? 'pool:prefix02.mp3'
+                    : (announcePrefixRootList.includes('prefix02.mp3') ? 'root:prefix02.mp3' : 'root:prefix.mp3');
                 fillAffixSelect(
                     'announcePrefixFileSelect',
                     ANNOUNCE_PREFIX_SELECTION_KEY,
@@ -1092,9 +1857,13 @@
                     '根目录 announce/（prefix*.mp3）',
                     '文件夹 announce/prefix_pool/',
                     'prefix.mp3',
+                    defaultPrefixSelection,
                     null
                 );
 
+                const defaultSuffixSelection = announceSuffixPoolList.includes('suffix02.mp3')
+                    ? 'pool:suffix02.mp3'
+                    : (announceSuffixRootList.includes('suffix02.mp3') ? 'root:suffix02.mp3' : 'root:suffix.mp3');
                 fillAffixSelect(
                     'announceSuffixFileSelect',
                     ANNOUNCE_SUFFIX_SELECTION_KEY,
@@ -1103,10 +1872,13 @@
                     '根目录 announce/（suffix*.mp3）',
                     '文件夹 announce/suffix_pool/',
                     'suffix.mp3',
+                    defaultSuffixSelection,
                     null
                 );
 
-                if (showToastOnOk) showToast('预录音轨列表已更新');
+                if (showToastOnOk) {
+                    showToast(`预录音轨列表已更新（数字音频 ${announceDigitFileMap.size}/10，单位音频 ${announceUnitFileMap.size}/3）`);
+                }
             } catch (e) {
                 console.warn(e);
                 if (showToastOnOk) showToast('加载预录音轨列表失败', true);
@@ -1146,19 +1918,21 @@
             return gen !== announcePlaybackGeneration || !getAnnounceEnabled();
         }
 
+        function disposeAudioClip(a) {
+            if (!a) return;
+            try {
+                a.onended = null;
+                a.onerror = null;
+                a.pause();
+                a.currentTime = 0;
+                a.src = '';
+                a.load();
+            } catch (_) {}
+        }
+
         function stopAllAnnouncePlayback() {
             announcePlaybackGeneration += 1;
-            if (window.speechSynthesis) {
-                window.speechSynthesis.cancel();
-            }
-            announceActiveAudioClips.forEach((a) => {
-                try {
-                    a.pause();
-                    a.currentTime = 0;
-                    a.src = '';
-                    a.load();
-                } catch (_) {}
-            });
+            announceActiveAudioClips.forEach((a) => disposeAudioClip(a));
             announceActiveAudioClips.clear();
             announcePlaybackTail = Promise.resolve();
         }
@@ -1194,44 +1968,36 @@
             });
         }
 
-        /** 中间段是否用系统 TTS 读编号（否则播 numbers/编号.mp3） */
-        function getAnnounceMiddleTts() {
-            const v = localStorage.getItem(ANNOUNCE_MIDDLE_TTS_KEY);
-            if (v === null || v === '') return true;
-            return v === '1' || v === 'true';
-        }
-
-        function getAnnounceMode() {
-            const m = localStorage.getItem(ANNOUNCE_MODE_STORAGE_KEY);
-            if (m === 'tts' || m === 'audio' || m === 'audio_tts') return m;
-            return 'audio_tts';
-        }
-
         function announceAudioBaseUrl() {
             if (!serverPort) return null;
             return `http://localhost:${serverPort}/audio/announce`;
         }
 
-        function sanitizeAnnounceFileId(id) {
-            return String(id).replace(/[/\\:*?"<>|]/g, '_');
+        /** 创建并登记一个音频片段（preload=auto，便于提前加载下一段） */
+        function createAudioClip(url) {
+            const a = new Audio();
+            a.preload = 'auto';
+            a.src = url;
+            announceActiveAudioClips.add(a);
+            return a;
         }
 
-        function playAudioClip(url) {
-            const gen = announcePlaybackGeneration;
+        /** 播放已创建的 Audio：ended 时 resolve，加载/播放失败 reject，被取消时静默 resolve */
+        function playAudioClip(a, gen) {
             return new Promise((resolve, reject) => {
+                const url = a.src;
                 if (isAnnouncePlaybackCancelled(gen)) {
+                    announceActiveAudioClips.delete(a);
+                    disposeAudioClip(a);
                     resolve();
                     return;
                 }
-                const a = new Audio();
-                announceActiveAudioClips.add(a);
                 let done = false;
                 function finish(ok) {
                     if (done) return;
                     done = true;
                     announceActiveAudioClips.delete(a);
-                    a.onended = null;
-                    a.onerror = null;
+                    disposeAudioClip(a);
                     if (isAnnouncePlaybackCancelled(gen)) {
                         resolve();
                         return;
@@ -1241,238 +2007,256 @@
                 }
                 a.onended = () => finish(true);
                 a.onerror = () => finish(false);
-                a.src = url;
-                a.play().catch(() => finish(false));
+                const p = a.play();
+                if (p && typeof p.catch === 'function') {
+                    p.catch(() => finish(false));
+                }
             });
         }
 
-        /** 仅朗读编号文本（系统 TTS），用于夹在 prefix / suffix 之间 */
-        function speakAnnounceLabelTts(label) {
+        /**
+         * 依次播放若干音频片段：当前段播放期间预加载下一段，尽量缩小段间间隙。
+         * items 元素可为 URL 字符串，或 { url, gapMs }（该段播完后到下一段前的间隔毫秒数）。
+         */
+        async function playAudioSequence(items) {
             const gen = announcePlaybackGeneration;
-            return new Promise((resolve, reject) => {
+            const entries = (items || []).map((it) =>
+                typeof it === 'string' ? { url: it, gapMs: 0 } : { url: it.url, gapMs: Number(it.gapMs) || 0 }
+            );
+            if (!entries.length) return;
+            let nextClip = createAudioClip(entries[0].url);
+            for (let i = 0; i < entries.length; i++) {
                 if (isAnnouncePlaybackCancelled(gen)) {
-                    resolve();
+                    if (nextClip) {
+                        announceActiveAudioClips.delete(nextClip);
+                        disposeAudioClip(nextClip);
+                    }
                     return;
                 }
-                if (!('speechSynthesis' in window)) {
-                    reject(new Error('不支持 TTS'));
-                    return;
+                const current = nextClip;
+                nextClip = i + 1 < entries.length ? createAudioClip(entries[i + 1].url) : null;
+                try {
+                    await playAudioClip(current, gen);
+                    const gapMs = entries[i].gapMs;
+                    if (gapMs > 0 && i + 1 < entries.length) {
+                        await new Promise((r) => setTimeout(r, gapMs));
+                        if (isAnnouncePlaybackCancelled(gen)) {
+                            if (nextClip) {
+                                announceActiveAudioClips.delete(nextClip);
+                                disposeAudioClip(nextClip);
+                            }
+                            return;
+                        }
+                    }
+                } catch (e) {
+                    if (nextClip) {
+                        announceActiveAudioClips.delete(nextClip);
+                        disposeAudioClip(nextClip);
+                    }
+                    throw e;
                 }
-                const u = new SpeechSynthesisUtterance(String(label));
-                applyAnnounceVoice(u);
-                u.rate = 1;
-                u.onend = () => resolve();
-                u.onerror = () => resolve();
-                window.speechSynthesis.speak(u);
-            });
-        }
-
-        /** 拼接：所选片头 → 所选 prefix →（系统 TTS 读编号 | numbers/编号.mp3）→ 所选 suffix */
-        async function playAnnounceAudioSequence(baseUrl, label) {
-            await playAudioClip(getPrePlaybackUrl(baseUrl));
-            await playAudioClip(getPrefixPlaybackUrl(baseUrl));
-            if (getAnnounceMiddleTts()) {
-                await speakAnnounceLabelTts(label);
-            } else {
-                const safe = sanitizeAnnounceFileId(label);
-                await playAudioClip(`${baseUrl}/numbers/${encodeURIComponent(safe)}.mp3`);
             }
-            await playAudioClip(getSuffixPlaybackUrl(baseUrl));
         }
 
-        function announceTemplateText(id) {
-            return `保洁员请注意，${id}已下机，请及时打扫桌面卫生`;
+        /** 数字/单位片段之间的间隔（毫秒），尽量紧凑，避免粘连 */
+        const ANNOUNCE_SEGMENT_GAP_MS = 0;
+
+        const ANNOUNCE_UNIT_NAMES = ['shi', 'bai', 'ling'];
+
+        /**
+         * 纯函数：中文数值读法 → 音频片段 token 数组。
+         * token 为 '0'–'9'（digits/）或 'shi' / 'bai' / 'ling'（units/）。
+         * 规则：
+         *  - 先提取编号中的所有数字字符并去掉前导零，全零（如 000）返回 []；
+         *  - 去前导零后 1 位：读个位；2 位：十位 + "shi" + 个位（个位为 0 不读）；3 位：百位 + "bai"，
+         *    十位 > 0 读 十位 + "shi"，十位为 0 且个位 > 0 插入 "ling"，个位 > 0 读个位；
+         *  - 固定读“一十”，不省略“一”；百位为 0 的中间零（如 101）补 "ling"；
+         *  - 去前导零后超过 3 位：按逐位读 0–9 兼容。
+         */
+        function buildNumberAudioTokens(rawNumber) {
+            const digits = String(rawNumber == null ? '' : rawNumber).match(/\d/g) || [];
+            if (!digits.length) return [];
+            const effective = digits.join('').replace(/^0+/, '');
+            if (!effective) return [];
+            if (effective.length > 3) return effective.split('');
+            if (effective.length === 1) return [effective];
+            if (effective.length === 2) {
+                const [tens, ones] = effective;
+                const tokens = [tens, 'shi'];
+                if (ones !== '0') tokens.push(ones);
+                return tokens;
+            }
+            const [hundreds, tens, ones] = effective;
+            const tokens = [hundreds, 'bai'];
+            if (tens !== '0') {
+                tokens.push(tens, 'shi');
+            } else if (ones !== '0') {
+                tokens.push('ling');
+            }
+            if (ones !== '0') tokens.push(ones);
+            return tokens;
         }
 
-        /** 多条下机播报串行：上一批整段播完（含预录+TTS）再播下一批 */
+        /** 解析单个数字的音频文件名：先用 /announce-digits 扫描结果，未命中再 HEAD 探测 .wav / .mp3 兜底 */
+        async function resolveDigitAudioFilename(baseUrl, digit) {
+            const d = String(digit);
+            if (!/^[0-9]$/.test(d)) return null;
+            let filename = announceDigitFileMap.get(d) || null;
+            if (!filename) {
+                for (const ext of ['wav', 'mp3']) {
+                    const candidate = `${d}.${ext}`;
+                    try {
+                        const resp = await fetch(`${baseUrl}/digits/${candidate}`, { method: 'HEAD' });
+                        if (resp.ok) {
+                            filename = candidate;
+                            announceDigitFileMap.set(d, candidate);
+                            updateAnnounceDigitsCountUi();
+                            break;
+                        }
+                    } catch (_) {}
+                }
+            }
+            return filename;
+        }
+
+        /** 解析单个单位（shi / bai / ling）的音频文件名：先用 /announce-units 扫描结果，未命中再 HEAD 探测兜底 */
+        async function resolveUnitAudioFilename(baseUrl, unit) {
+            const u = String(unit);
+            if (!ANNOUNCE_UNIT_NAMES.includes(u)) return null;
+            let filename = announceUnitFileMap.get(u) || null;
+            if (!filename) {
+                for (const ext of ['wav', 'mp3']) {
+                    const candidate = `${u}.${ext}`;
+                    try {
+                        const resp = await fetch(`${baseUrl}/units/${candidate}`, { method: 'HEAD' });
+                        if (resp.ok) {
+                            filename = candidate;
+                            announceUnitFileMap.set(u, candidate);
+                            updateAnnounceUnitsCountUi();
+                            break;
+                        }
+                    } catch (_) {}
+                }
+            }
+            return filename;
+        }
+
+        /**
+         * 将编号解析为按顺序播放的片段 URL 列表（数字 → digits/，单位 → units/）。
+         * 任一所需片段缺失则抛 MISSING_ANNOUNCE_AUDIO（整台跳过，不播一半）；编号无可读数字抛 NO_READABLE_DIGITS。
+         */
+        async function resolveAnnouncePlaybackUrls(baseUrl, rawLabel) {
+            const label = String(rawLabel == null ? '' : rawLabel).trim();
+            const tokens = buildNumberAudioTokens(label);
+            if (!tokens.length) {
+                const err = new Error(`编号无可读数字：${label || '(空)'}`);
+                err.code = 'NO_READABLE_DIGITS';
+                err.label = label;
+                throw err;
+            }
+            const urls = [];
+            const missing = [];
+            for (const token of tokens) {
+                if (/^[0-9]$/.test(token)) {
+                    const filename = await resolveDigitAudioFilename(baseUrl, token);
+                    if (!filename) {
+                        const miss = `digits/${token}.wav`;
+                        if (!missing.includes(miss)) missing.push(miss);
+                        continue;
+                    }
+                    urls.push(`${baseUrl}/digits/${encodeURIComponent(filename)}`);
+                } else {
+                    const filename = await resolveUnitAudioFilename(baseUrl, token);
+                    if (!filename) {
+                        const miss = `units/${token}.wav`;
+                        if (!missing.includes(miss)) missing.push(miss);
+                        continue;
+                    }
+                    urls.push(`${baseUrl}/units/${encodeURIComponent(filename)}`);
+                }
+            }
+            if (missing.length) {
+                const err = new Error(`缺少编号音频：${missing.join('、')}`);
+                err.code = 'MISSING_ANNOUNCE_AUDIO';
+                err.label = label;
+                err.missingFiles = missing;
+                throw err;
+            }
+            return urls;
+        }
+
+        /** 拼接播放：片头 → prefix → 中文数值读法对应的数字/单位片段依次播放 → suffix */
+        async function playAnnounceAudioSequence(baseUrl, label) {
+            const segmentUrls = await resolveAnnouncePlaybackUrls(baseUrl, label);
+            const entries = [
+                { url: getPrePlaybackUrl(baseUrl), gapMs: 0 },
+                { url: getPrefixPlaybackUrl(baseUrl), gapMs: 0 },
+            ];
+            segmentUrls.forEach((url, idx) => {
+                entries.push({ url, gapMs: idx < segmentUrls.length - 1 ? ANNOUNCE_SEGMENT_GAP_MS : 0 });
+            });
+            entries.push({ url: getSuffixPlaybackUrl(baseUrl), gapMs: 0 });
+            await playAudioSequence(entries);
+        }
+
+        /** 多条下机播报串行：上一批整段播完再播下一批 */
         let announcePlaybackTail = Promise.resolve();
 
-        /** 纯 TTS 模式：返回在「本批所有编号都读完」后 resolve 的 Promise */
-        function announceInUseToIdleTts(numbers) {
+        /**
+         * 纯预录音频播报：对每个编号依次播放 片头 → prefix → 中文数值读法片段 → suffix。
+         * 无可读数字、缺少数字/单位音频时整台跳过并提示；片头/prefix/suffix 等播放失败给出错误提示，不做任何 TTS 回退。
+         */
+        async function announceByAudio(numbers) {
             const gen = announcePlaybackGeneration;
-            return new Promise((resolve) => {
-                if (!numbers || numbers.length === 0) {
-                    resolve();
-                    return;
-                }
-                if (!('speechSynthesis' in window)) {
-                    console.warn('当前环境不支持语音播报');
-                    resolve();
-                    return;
-                }
-                try {
-                    window.speechSynthesis.cancel();
-                    const parts = numbers.map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
-                    if (!parts.length) {
-                        resolve();
-                        return;
-                    }
-                    function speakIndex(i) {
-                        if (isAnnouncePlaybackCancelled(gen)) {
-                            resolve();
-                            return;
-                        }
-                        if (i >= parts.length) {
-                            resolve();
-                            return;
-                        }
-                        const u = new SpeechSynthesisUtterance(announceTemplateText(parts[i]));
-                        applyAnnounceVoice(u);
-                        u.rate = 1;
-                        u.onend = () => speakIndex(i + 1);
-                        u.onerror = () => speakIndex(i + 1);
-                        window.speechSynthesis.speak(u);
-                    }
-                    speakIndex(0);
-                } catch (e) {
-                    console.warn('语音播报失败:', e);
-                    resolve();
-                }
-            });
-        }
-
-        async function announceInUseToIdleAudioOrHybrid(numbers, mode) {
-            const parts = numbers.map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
+            const parts = (numbers || []).map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
             if (!parts.length) return;
             const base = announceAudioBaseUrl();
-            const fallbackTts = mode === 'audio_tts';
-            const strictAudio = mode === 'audio';
-
-            if (!base && (strictAudio || fallbackTts)) {
-                if (fallbackTts || !strictAudio) {
-                    await announceInUseToIdleTts(numbers);
-                } else {
-                    showToast('服务未就绪，无法播放预录音频', true);
-                }
+            if (!base) {
+                showToast('服务未就绪，无法播放播报音频', true);
                 return;
             }
-
+            const missingMsgs = [];
+            const noDigitLabels = [];
             for (const id of parts) {
-                if (!getAnnounceEnabled()) return;
+                if (isAnnouncePlaybackCancelled(gen)) return;
                 try {
-                    window.speechSynthesis.cancel();
                     await playAnnounceAudioSequence(base, id);
                 } catch (e) {
-                    if (!getAnnounceEnabled()) return;
-                    console.warn('预录拼接失败，编号:', id, e);
-                    if (fallbackTts) {
-                        window.speechSynthesis.cancel();
-                        const gen = announcePlaybackGeneration;
-                        await new Promise((resolve) => {
-                            if (isAnnouncePlaybackCancelled(gen)) {
-                                resolve();
-                                return;
-                            }
-                            const u = new SpeechSynthesisUtterance(announceTemplateText(id));
-                            applyAnnounceVoice(u);
-                            u.rate = 1;
-                            u.onend = resolve;
-                            u.onerror = resolve;
-                            window.speechSynthesis.speak(u);
-                        });
-                    } else if (strictAudio) {
-                        showToast(`预录音频不完整或无法播放：${id}`, true);
+                    if (isAnnouncePlaybackCancelled(gen)) return;
+                    console.warn('播报失败，编号:', id, e);
+                    if (e && e.code === 'MISSING_ANNOUNCE_AUDIO') {
+                        missingMsgs.push(`${e.message}，已跳过 ${id}`);
+                    } else if (e && e.code === 'NO_READABLE_DIGITS') {
+                        noDigitLabels.push(id);
+                    } else {
+                        showToast(`播报失败：${id}（请检查片头/prefix/suffix 音频是否存在）`, true);
                     }
                 }
             }
-        }
-
-        function onAnnounceModeChange() {
-            const sel = document.getElementById('announceModeSelect');
-            if (!sel) return;
-            localStorage.setItem(ANNOUNCE_MODE_STORAGE_KEY, sel.value);
-        }
-
-        function syncAnnounceModeSelect() {
-            const sel = document.getElementById('announceModeSelect');
-            if (!sel) return;
-            const v = getAnnounceMode();
-            if ([...sel.options].some((o) => o.value === v)) sel.value = v;
-        }
-
-        function getSpeechVoices() {
-            if (!window.speechSynthesis) return [];
-            return window.speechSynthesis.getVoices() || [];
-        }
-
-        function getSavedAnnounceVoice() {
-            const uri = localStorage.getItem(ANNOUNCE_VOICE_STORAGE_KEY);
-            if (!uri) return null;
-            return getSpeechVoices().find((v) => v.voiceURI === uri) || null;
-        }
-
-        /** TTS 相对音量，0～1（浏览器 API 上限为 1） */
-        function getAnnounceTtsVolume() {
-            const raw = localStorage.getItem(ANNOUNCE_TTS_VOLUME_KEY);
-            const v = parseFloat(raw);
-            if (!Number.isFinite(v)) return 1;
-            return Math.min(1, Math.max(0, v));
-        }
-
-        function syncAnnounceTtsVolumeSlider() {
-            const el = document.getElementById('announceTtsVolumeSlider');
-            const pct = document.getElementById('announceTtsVolumePct');
-            if (!el) return;
-            const p = Math.round(getAnnounceTtsVolume() * 100);
-            el.value = String(p);
-            if (pct) pct.textContent = `${p}%`;
-        }
-
-        function onAnnounceTtsVolumeInput() {
-            const el = document.getElementById('announceTtsVolumeSlider');
-            const pct = document.getElementById('announceTtsVolumePct');
-            if (!el) return;
-            const p = Math.min(100, Math.max(0, parseInt(el.value, 10) || 0));
-            localStorage.setItem(ANNOUNCE_TTS_VOLUME_KEY, String(p / 100));
-            if (pct) pct.textContent = `${p}%`;
-        }
-
-        /** 将所选音色与音量应用到 SpeechSynthesisUtterance */
-        function applyAnnounceVoice(u) {
-            const voice = getSavedAnnounceVoice();
-            if (voice) {
-                u.voice = voice;
-                u.lang = voice.lang || 'zh-CN';
-            } else {
-                u.lang = 'zh-CN';
+            if (missingMsgs.length) {
+                showToast(missingMsgs.join('；'), true);
             }
-            u.volume = getAnnounceTtsVolume();
+            if (noDigitLabels.length) {
+                showToast(`编号无可读数字（全零或没有数字），已跳过播报：${noDigitLabels.join('、')}`, true);
+            }
         }
 
-        function fillAnnounceVoiceSelect() {
-            const sel = document.getElementById('announceVoiceSelect');
-            if (!sel || !window.speechSynthesis) return;
-            const saved = localStorage.getItem(ANNOUNCE_VOICE_STORAGE_KEY) || '';
-            const voices = getSpeechVoices()
-                .slice()
-                .sort((a, b) => String(a.lang + a.name).localeCompare(String(b.lang + b.name), 'zh'));
-            sel.innerHTML = '';
-            const optDef = document.createElement('option');
-            optDef.value = '';
-            optDef.textContent = '系统默认';
-            sel.appendChild(optDef);
-            voices.forEach((v) => {
-                const o = document.createElement('option');
-                o.value = v.voiceURI;
-                o.textContent = `${v.name} (${v.lang})`;
-                sel.appendChild(o);
+        /** 试听用编号：优先当前列表中所需数字/单位音频齐全的有效编号，否则取首个有效编号，兜底 PC01 */
+        function pickTestAnnounceLabel() {
+            const candidates = [];
+            (latestStatusList || []).forEach((item) => {
+                const label = String(item && item.number != null ? item.number : '').trim();
+                if (label && !candidates.includes(label) && buildNumberAudioTokens(label).length) {
+                    candidates.push(label);
+                }
             });
-            if (saved && [...sel.options].some((opt) => opt.value === saved)) {
-                sel.value = saved;
-            } else {
-                sel.value = '';
+            const tokenAvailable = (token) =>
+                /^[0-9]$/.test(token) ? announceDigitFileMap.has(token) : announceUnitFileMap.has(token);
+            for (const label of candidates) {
+                const tokens = buildNumberAudioTokens(label);
+                if (tokens.every(tokenAvailable)) return label;
             }
-        }
-
-        function onAnnounceVoiceSelectChange() {
-            const sel = document.getElementById('announceVoiceSelect');
-            if (!sel) return;
-            localStorage.setItem(ANNOUNCE_VOICE_STORAGE_KEY, sel.value);
-        }
-
-        function refreshAnnounceVoices() {
-            fillAnnounceVoiceSelect();
-            showToast('语音列表已更新');
+            return candidates[0] || 'PC01';
         }
 
         async function testAnnounceVoice() {
@@ -1480,47 +2264,31 @@
                 showToast('语音播报已关闭', true);
                 return;
             }
-            const mode = getAnnounceMode();
-            if (mode === 'tts') {
-                if (!('speechSynthesis' in window)) {
-                    showToast('当前环境不支持 TTS', true);
-                    return;
-                }
-                try {
-                    window.speechSynthesis.cancel();
-                    const u = new SpeechSynthesisUtterance(announceTemplateText('测试'));
-                    applyAnnounceVoice(u);
-                    u.rate = 1;
-                    window.speechSynthesis.speak(u);
-                } catch (e) {
-                    console.warn('试听失败:', e);
-                    showToast('试听失败', true);
-                }
-                return;
-            }
             const base = announceAudioBaseUrl();
             if (!base) {
-                showToast('端口未就绪，请稍后', true);
+                showToast('服务未就绪，请稍后', true);
                 return;
             }
+            if (!announceDigitFileMap.size) {
+                showToast('digits/ 目录下没有数字音频（0.wav–9.wav），无法试听', true);
+                return;
+            }
+            if (!announceUnitFileMap.size) {
+                showToast('units/ 目录下没有单位音频（shi.wav、bai.wav、ling.wav），无法试听', true);
+                return;
+            }
+            const label = pickTestAnnounceLabel();
+            stopAllAnnouncePlayback();
             try {
-                window.speechSynthesis.cancel();
-                await playAnnounceAudioSequence(base, '测试');
-                showToast('预录试听播放完成');
+                await playAnnounceAudioSequence(base, label);
+                showToast(`试听完成（编号：${label}）`);
             } catch (e) {
-                console.warn(e);
-                if (mode === 'audio_tts') {
-                    window.speechSynthesis.cancel();
-                    const u = new SpeechSynthesisUtterance(announceTemplateText('测试'));
-                    applyAnnounceVoice(u);
-                    u.rate = 1;
-                    window.speechSynthesis.speak(u);
-                    showToast('预录文件缺失，已用整段 TTS 回退试听');
+                console.warn('试听失败:', e);
+                if (e && (e.code === 'MISSING_ANNOUNCE_AUDIO' || e.code === 'NO_READABLE_DIGITS')) {
+                    showToast(e.message, true);
                 } else {
                     showToast(
-                        getAnnounceMiddleTts()
-                            ? `请检查片头「${getPreSelectionLabel()}」、prefix「${getPrefixSelectionLabel()}」、suffix「${getSuffixSelectionLabel()}」是否存在`
-                            : `请检查片头「${getPreSelectionLabel()}」、prefix「${getPrefixSelectionLabel()}」、suffix「${getSuffixSelectionLabel()}」、numbers/测试.mp3`,
+                        `试听失败：请检查片头「${getPreSelectionLabel()}」、prefix「${getPrefixSelectionLabel()}」、suffix「${getSuffixSelectionLabel()}」是否存在`,
                         true
                     );
                 }
@@ -1547,24 +2315,43 @@
             }
         }
 
-        /** 状态从使用中(1)变为空闲(0)时播报（TTS 或 预录拼接） */
+        /** 同一编号短时间重复触发时去重/冷却，避免叠音 */
+        const ANNOUNCE_DEDUPE_MS = 4000;
+        const announceLastTriggerAt = new Map();
+
+        /** 状态从使用中(1)变为空闲(0)时播报（预录音频按序播放） */
         function announceInUseToIdle(numbers) {
             if (!getAnnounceEnabled()) return;
             if (!numbers || numbers.length === 0) return;
+            const now = Date.now();
+            const fresh = [];
+            for (const raw of numbers) {
+                const key = String(raw == null ? '' : raw).trim();
+                if (!key) continue;
+                const last = announceLastTriggerAt.get(key) || 0;
+                if (now - last < ANNOUNCE_DEDUPE_MS) {
+                    console.warn('忽略短时间重复播报:', key);
+                    continue;
+                }
+                announceLastTriggerAt.set(key, now);
+                fresh.push(key);
+            }
+            // 清理过期冷却记录，避免 Map 无限增长
+            if (announceLastTriggerAt.size > 200) {
+                for (const [k, ts] of announceLastTriggerAt) {
+                    if (now - ts >= ANNOUNCE_DEDUPE_MS) announceLastTriggerAt.delete(k);
+                }
+            }
+            if (!fresh.length) return;
             announcePlaybackTail = announcePlaybackTail
-                .then(() => runAnnounceInUseToIdleJob(numbers))
+                .then(() => runAnnounceInUseToIdleJob(fresh))
                 .catch((e) => console.warn('播报队列:', e));
         }
 
         async function runAnnounceInUseToIdleJob(numbers) {
             if (!getAnnounceEnabled()) return;
             if (!numbers || numbers.length === 0) return;
-            const mode = getAnnounceMode();
-            if (mode === 'tts') {
-                await announceInUseToIdleTts(numbers);
-            } else {
-                await announceInUseToIdleAudioOrHybrid(numbers, mode);
-            }
+            await announceByAudio(numbers);
         }
 
         const IDLE_DOWN_LOG_STORAGE = 'idleDownLogEntries';
@@ -2218,10 +3005,14 @@
             }
         }
 
+        /** 机位块/标题栏的最小 top，避免与 60px 高的标题栏重叠 */
+        const STATUS_BLOCK_MIN_TOP = 60;
+
         function makeDraggable(element, ip) {
             let isDragging = false;
             let currentX = parseInt(element.style.left, 10) || 0;
-            let currentY = parseInt(element.style.top, 10) || 40;
+            let currentY = parseInt(element.style.top, 10) || STATUS_BLOCK_MIN_TOP;
+            if (currentY < STATUS_BLOCK_MIN_TOP) currentY = STATUS_BLOCK_MIN_TOP;
             let initialX, initialY;
             element.addEventListener('mousedown', startDragging);
             function startDragging(e) {
@@ -2229,10 +3020,11 @@
                 initialX = e.clientX - currentX;
                 initialY = e.clientY - currentY;
                 isDragging = true;
+                element.dataset.interacting = '1';
                 document.addEventListener('mousemove', drag);
                 document.addEventListener('mouseup', stopDragging, { once: true });
             }
-            async function drag(e) {
+            function drag(e) {
                 if (!isDragging) return;
                 e.preventDefault();
                 currentX = e.clientX - initialX;
@@ -2241,13 +3033,17 @@
                 const rect = container.getBoundingClientRect();
                 const blockWidth = element.offsetWidth;
                 const blockHeight = element.offsetHeight;
-                currentX = Math.max(0, Math.min(currentX, rect.width - blockWidth));
-                currentY = Math.max(40, Math.min(currentY, rect.height - blockHeight));
+                currentX = Math.max(0, Math.min(currentX, Math.max(0, rect.width - blockWidth)));
+                currentY = Math.max(
+                    STATUS_BLOCK_MIN_TOP,
+                    Math.min(currentY, Math.max(STATUS_BLOCK_MIN_TOP, rect.height - blockHeight))
+                );
                 element.style.left = `${currentX}px`;
                 element.style.top = `${currentY}px`;
             }
             async function stopDragging() {
                 isDragging = false;
+                delete element.dataset.interacting;
                 document.removeEventListener('mousemove', drag);
                 try {
                     await fetch(`http://localhost:${serverPort}/update-position`, {
@@ -2269,7 +3065,9 @@
             let startX, startY, startWidth, startHeight;
             resizeHandle.addEventListener('mousedown', startResizing);
             function startResizing(e) {
+                e.stopPropagation();
                 isResizing = true;
+                block.dataset.interacting = '1';
                 startX = e.clientX;
                 startY = e.clientY;
                 startWidth = parseInt(getComputedStyle(block).width, 10);
@@ -2280,19 +3078,23 @@
             function resize(e) {
                 if (!isResizing) return;
                 e.preventDefault();
-                const newWidth = startWidth + (e.clientX - startX);
-                const newHeight = startHeight + (e.clientY - startY);
-                block.style.width = `${Math.max(30, newWidth)}px`;
-                block.style.height = `${Math.max(20, newHeight)}px`;
+                const newWidth = Math.max(30, startWidth + (e.clientX - startX));
+                const newHeight = Math.max(20, startHeight + (e.clientY - startY));
+                block.style.width = `${newWidth}px`;
+                block.style.height = `${newHeight}px`;
                 const container = document.getElementById('statusContainer');
                 const rect = container.getBoundingClientRect();
-                const blockLeft = parseInt(block.style.left, 10);
-                const blockTop = parseInt(block.style.top, 10);
-                block.style.left = `${Math.min(blockLeft, rect.width - newWidth)}px`;
-                block.style.top = `${Math.min(blockTop, rect.height - newHeight)}px`;
+                const blockLeft = parseInt(block.style.left, 10) || 0;
+                const blockTop = parseInt(block.style.top, 10) || STATUS_BLOCK_MIN_TOP;
+                block.style.left = `${Math.max(0, Math.min(blockLeft, Math.max(0, rect.width - newWidth)))}px`;
+                block.style.top = `${Math.max(
+                    STATUS_BLOCK_MIN_TOP,
+                    Math.min(blockTop, Math.max(STATUS_BLOCK_MIN_TOP, rect.height - newHeight))
+                )}px`;
             }
             async function stopResizing() {
                 isResizing = false;
+                delete block.dataset.interacting;
                 document.removeEventListener('mousemove', resize);
                 try {
                     const newWidth = parseInt(block.style.width, 10);
@@ -2308,13 +3110,20 @@
             }
         }
 
+        let containerResizeBound = false;
+
         function makeResizable() {
+            if (containerResizeBound) return;
             const container = document.getElementById('statusContainer');
-            const resizeHandle = document.getElementById('resizeHandle');
+            if (!container) return;
+            containerResizeBound = true;
             let isResizing = false;
             let startX, startY, startWidth, startHeight;
-            resizeHandle.addEventListener('mousedown', startResizing);
+            // 事件委托到容器：外壳重建后新生成的 #resizeHandle 依然能触发缩放
+            container.addEventListener('mousedown', startResizing);
             function startResizing(e) {
+                if (!e.target || !e.target.closest || !e.target.closest('#resizeHandle')) return;
+                e.preventDefault();
                 isResizing = true;
                 startX = e.clientX;
                 startY = e.clientY;
@@ -2326,18 +3135,21 @@
             function resize(e) {
                 if (!isResizing) return;
                 e.preventDefault();
-                const newWidth = startWidth + (e.clientX - startX);
-                const newHeight = startHeight + (e.clientY - startY);
-                container.style.width = `${Math.max(300, newWidth)}px`;
-                container.style.height = `${Math.max(300, newHeight)}px`;
+                const newWidth = Math.max(300, startWidth + (e.clientX - startX));
+                const newHeight = Math.max(300, startHeight + (e.clientY - startY));
+                container.style.width = `${newWidth}px`;
+                container.style.height = `${newHeight}px`;
                 const blocks = document.querySelectorAll('.status-block');
                 blocks.forEach(block => {
-                    const blockLeft = parseInt(block.style.left, 10);
-                    const blockTop = parseInt(block.style.top, 10);
+                    const blockLeft = parseInt(block.style.left, 10) || 0;
+                    const blockTop = parseInt(block.style.top, 10) || STATUS_BLOCK_MIN_TOP;
                     const blockWidth = block.offsetWidth;
                     const blockHeight = block.offsetHeight;
-                    block.style.left = `${Math.min(blockLeft, newWidth - blockWidth)}px`;
-                    block.style.top = `${Math.min(blockTop, newHeight - blockHeight)}px`;
+                    block.style.left = `${Math.max(0, Math.min(blockLeft, Math.max(0, newWidth - blockWidth)))}px`;
+                    block.style.top = `${Math.max(
+                        STATUS_BLOCK_MIN_TOP,
+                        Math.min(blockTop, Math.max(STATUS_BLOCK_MIN_TOP, newHeight - blockHeight))
+                    )}px`;
                 });
             }
             function stopResizing() {
@@ -2350,15 +3162,25 @@
             const idleCount = statusList.filter(item => item.status === 0).length;
             const inUseCount = statusList.filter(item => item.status === 1).length;
             const repairingCount = statusList.filter(item => item.status === 2).length;
-            document.getElementById('idleCount').innerHTML = `空闲中 <span class="count-idle">${idleCount}</span> 台`;
-            document.getElementById('inUseCount').innerHTML = `使用中 <span class="count-in-use">${inUseCount}</span> 台`;
-            document.getElementById('repairingCount').innerHTML = `维修中 <span class="count-repairing">${repairingCount}</span> 台`;
+            const idleEl = document.getElementById('idleCount');
+            const inUseEl = document.getElementById('inUseCount');
+            const repairingEl = document.getElementById('repairingCount');
+            if (idleEl) idleEl.innerHTML = `空闲中 <span class="count-idle">${idleCount}</span> 台`;
+            if (inUseEl) inUseEl.innerHTML = `使用中 <span class="count-in-use">${inUseCount}</span> 台`;
+            if (repairingEl) repairingEl.innerHTML = `维修中 <span class="count-repairing">${repairingCount}</span> 台`;
         }
+
+        let ipListSignature = '';
 
         async function updateIpList() {
             try {
                 const response = await fetch(`http://localhost:${serverPort}/status`);
-                const statusList = await response.json();
+                if (!response.ok) throw new Error(`status HTTP ${response.status}`);
+                const raw = await response.json();
+                const statusList = Array.isArray(raw) ? raw : [];
+                const signature = statusList.map(item => `${item.ip}|${item.number}`).join('\n');
+                if (signature === ipListSignature) return;
+                ipListSignature = signature;
                 const ipListBody = document.getElementById('ipListBody');
                 ipListBody.innerHTML = '';
                 if (statusList.length === 0) {
@@ -2381,9 +3203,136 @@
                 syncIpListSelectAllState();
             } catch (error) {
                 console.error('获取 IP 列表失败:', error);
+                ipListSignature = '';
                 document.getElementById('ipListBody').innerHTML = '<tr><td colspan="4">获取失败</td></tr>';
                 syncIpListSelectAllState();
             }
+        }
+
+        const STATUS_SHELL_HTML = `
+                <div class="title-bar" id="titleBar">
+                    <img class="title-icon" id="titleIcon" src="camara.png">
+                    <div class="title-text" id="titleText">默认标题</div>
+                    <div class="status-indicators">
+                        <div class="indicator">
+                            <div class="indicator-color grey"></div>
+                            <span class="indicator-text" id="idleCount">空闲中 0</span>
+                        </div>
+                        <div class="indicator">
+                            <div class="indicator-color blue"></div>
+                            <span class="indicator-text" id="inUseCount">使用中 0</span>
+                        </div>
+                        <div class="indicator">
+                            <div class="indicator-color red"></div>
+                            <span class="indicator-text" id="repairingCount">维修中 0</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="resize-handle" id="resizeHandle"></div>
+        `;
+
+        /** 机位块复用：ip -> 元素，避免每 30 秒全量重建 DOM */
+        const statusBlockEls = new Map();
+        let statusShellReady = false;
+
+        function ensureStatusShell() {
+            const statusContainer = document.getElementById('statusContainer');
+            if (statusShellReady && document.getElementById('titleBar')) {
+                return statusContainer;
+            }
+            statusContainer.innerHTML = STATUS_SHELL_HTML;
+            statusShellReady = true;
+            makeResizable();
+            loadTitle();
+            return statusContainer;
+        }
+
+        function statusBlockClass(item) {
+            if (item.status === 2) return 'repairing';
+            if (item.status === 1) return 'online';
+            return item.online ? 'offline' : 'offline offline-unreachable';
+        }
+
+        function statusBlockTitle(item) {
+            const stateText = item.status === 2 ? '维修中' : item.status === 1 ? '使用中' : '空闲中';
+            return `${stateText} · ${item.online ? '在线' : '离线'}`;
+        }
+
+        function applyBlockGeometry(block, item) {
+            const left = Number(item.position_x) || 0;
+            const top = Math.max(STATUS_BLOCK_MIN_TOP, Number(item.position_y) || STATUS_BLOCK_MIN_TOP);
+            const width = Number(item.width) || 67;
+            const height = Number(item.height) || 50;
+            if (parseFloat(block.style.left) !== left) block.style.left = `${left}px`;
+            if (parseFloat(block.style.top) !== top) block.style.top = `${top}px`;
+            if (parseFloat(block.style.width) !== width) block.style.width = `${width}px`;
+            if (parseFloat(block.style.height) !== height) block.style.height = `${height}px`;
+        }
+
+        function createStatusBlock(item) {
+            const block = document.createElement('div');
+            block.className = `status-block ${statusBlockClass(item)}`;
+            block.dataset.ip = item.ip;
+            const label = document.createElement('p');
+            label.textContent = String(item.number == null ? '' : item.number);
+            const handle = document.createElement('div');
+            handle.className = 'block-resize-handle';
+            block.appendChild(label);
+            block.appendChild(handle);
+            block.title = statusBlockTitle(item);
+            applyBlockGeometry(block, item);
+            makeDraggable(block, item.ip);
+            makeBlockResizable(block, item.ip);
+            return block;
+        }
+
+        function reconcileStatusBlocks(validatedList) {
+            const statusContainer = ensureStatusShell();
+            const seen = new Set();
+            validatedList.forEach(item => {
+                const ip = item.ip;
+                if (!ip) return;
+                seen.add(ip);
+                let block = statusBlockEls.get(ip);
+                if (!block) {
+                    block = createStatusBlock(item);
+                    statusContainer.appendChild(block);
+                    statusBlockEls.set(ip, block);
+                } else {
+                    const nextClass = `status-block ${statusBlockClass(item)}`;
+                    if (block.className !== nextClass) block.className = nextClass;
+                    const label = block.querySelector('p');
+                    const nextText = String(item.number == null ? '' : item.number);
+                    if (label && label.textContent !== nextText) label.textContent = nextText;
+                    const nextTitle = statusBlockTitle(item);
+                    if (block.title !== nextTitle) block.title = nextTitle;
+                    // 正在拖拽/缩放的块不覆盖几何属性，避免打断操作
+                    if (block.dataset.interacting !== '1') applyBlockGeometry(block, item);
+                }
+            });
+            for (const [ip, block] of [...statusBlockEls]) {
+                if (!seen.has(ip)) {
+                    block.remove();
+                    statusBlockEls.delete(ip);
+                }
+            }
+            updateStatusCounts(validatedList);
+        }
+
+        function showStatusError(message) {
+            const statusContainer = ensureStatusShell();
+            let errEl = statusContainer.querySelector('.error-message');
+            if (!errEl) {
+                errEl = document.createElement('div');
+                errEl.className = 'error-message';
+                statusContainer.appendChild(errEl);
+            }
+            errEl.textContent = message;
+        }
+
+        function clearStatusError() {
+            const errEl = document.querySelector('#statusContainer .error-message');
+            if (errEl) errEl.remove();
         }
 
         // 修改所有 fetch 请求，使用动态端口
@@ -2393,131 +3342,39 @@
                 return;
             }
             try {
-                console.log('发送 /status 请求');
                 const response = await fetch(`http://localhost:${serverPort}/status`);
-                console.log('API 状态码:', response.status);
-                const statusList = await response.json();
-                console.log('API 返回数据:', statusList);
+                if (!response.ok) throw new Error(`status HTTP ${response.status}`);
+                const raw = await response.json();
+                const statusList = Array.isArray(raw) ? raw : [];
 
                 const validatedList = statusList.map(item => ({
                     ip: item.ip || '',
                     number: item.number || '未知',
                     status: item.status !== undefined ? item.status : 0,
-                    position_x: item.position_x !== null ? item.position_x : 0,
-                    position_y: item.position_y !== null ? item.position_y : 40,
-                    width: item.width || 150,
-                    height: item.height || 150
+                    online: item.online ? 1 : 0,
+                    position_x: item.position_x !== null && item.position_x !== undefined ? item.position_x : 0,
+                    position_y: item.position_y !== null && item.position_y !== undefined ? item.position_y : STATUS_BLOCK_MIN_TOP,
+                    width: item.width || 67,
+                    height: item.height || 50
                 }));
 
                 latestStatusList = validatedList;
 
                 updatePrevSnapshotAndAnnounce(validatedList);
 
-                const statusContainer = document.getElementById('statusContainer');
-                statusContainer.innerHTML = `
-                <div class="title-bar" id="titleBar">
-                    <img class="title-icon" id="titleIcon" src="camara.png">
-                    <div class="title-text" id="titleText">默认标题</div>
-                    <div class="status-indicators">
-                        <div class="indicator">
-                            <div class="indicator-color grey"></div>
-                            <span class="indicator-text" id="idleCount">空闲中 </span>
-                        </div>
-                        <div class="indicator">
-                            <div class="indicator-color blue"></div>
-                            <span class="indicator-text" id="inUseCount">使用中 </span>
-                        </div>
-                        <div class="indicator">
-                            <div class="indicator-color red"></div>
-                            <span class="indicator-text" id="repairingCount">维修中 </span>
-                        </div>
-                    </div>
-                </div>
-                <div class="resize-handle" id="resizeHandle"></div>
-            `;
-
-                validatedList.forEach(item => {
-                    const block = document.createElement('div');
-                    const statusClass = item.status === 1 ? 'online' : item.status === 2 ? 'repairing' : 'offline';
-                    block.className = `status-block ${statusClass}`;
-                    block.innerHTML = `
-                    <p>${item.number}</p>
-                    <div class="block-resize-handle"></div>
-                `;
-                    block.style.left = `${item.position_x}px`;
-                    block.style.top = `${item.position_y}px`;
-                    block.style.width = `${item.width}px`;
-                    block.style.height = `${item.height}px`;
-                    statusContainer.appendChild(block);
-                    console.log(`创建块 ${item.ip}:`, item.position_x, item.position_y);
-                    makeDraggable(block, item.ip);
-                    makeBlockResizable(block, item.ip);
-                });
-
-                updateStatusCounts(validatedList);
-                makeResizable();
-                loadTitle();
+                clearStatusError();
+                reconcileStatusBlocks(validatedList);
                 updateIpList();
             } catch (error) {
                 console.error('获取状态失败:', error);
-                const statusContainer = document.getElementById('statusContainer');
-                statusContainer.innerHTML = `
-                <div class="title-bar" id="titleBar">
-                    <img class="title-icon" id="titleIcon" src="camara.png">
-                    <div class="title-text" id="titleText">默认标题</div>
-                    <div class="status-indicators">
-                        <div class="indicator">
-                            <div class="indicator-color grey"></div>
-                            <span class="indicator-text" id="idleCount">空闲中 </span>
-                        </div>
-                        <div class="indicator">
-                            <div class="indicator-color blue"></div>
-                            <span class="indicator-text" id="inUseCount">使用中 </span>
-                        </div>
-                        <div class="indicator">
-                            <div class="indicator-color red"></div>
-                            <span class="indicator-text" id="repairingCount">维修中 </span>
-                        </div>
-                    </div>
-                </div>
-                <div class="error-message">获取状态失败</div>
-                <div class="resize-handle" id="resizeHandle"></div>
-            `;
-                makeResizable();
-                loadTitle();
+                showStatusError(statusShellReady ? '获取状态失败（将自动重试）' : '获取状态失败');
                 updateIpList();
             }
         }
 
         // 初始化
-        if (window.speechSynthesis) {
-            window.speechSynthesis.addEventListener('voiceschanged', fillAnnounceVoiceSelect);
-        }
-        fillAnnounceVoiceSelect();
-        setTimeout(fillAnnounceVoiceSelect, 400);
-        const _announceVoiceSel = document.getElementById('announceVoiceSelect');
-        if (_announceVoiceSel) {
-            _announceVoiceSel.addEventListener('change', onAnnounceVoiceSelectChange);
-        }
-        const _announceTtsVol = document.getElementById('announceTtsVolumeSlider');
-        if (_announceTtsVol) {
-            syncAnnounceTtsVolumeSlider();
-            _announceTtsVol.addEventListener('input', onAnnounceTtsVolumeInput);
-        }
-        const _announceModeSel = document.getElementById('announceModeSelect');
-        if (_announceModeSel) {
-            syncAnnounceModeSelect();
-            _announceModeSel.addEventListener('change', onAnnounceModeChange);
-        }
         setupAnnounceEnabledToggle();
         setupIdleDownLogPanelToggle();
-        const _announceMiddleTtsCb = document.getElementById('announceMiddleTts');
-        if (_announceMiddleTtsCb) {
-            _announceMiddleTtsCb.checked = getAnnounceMiddleTts();
-            _announceMiddleTtsCb.addEventListener('change', () => {
-                localStorage.setItem(ANNOUNCE_MIDDLE_TTS_KEY, _announceMiddleTtsCb.checked ? '1' : '0');
-            });
-        }
         const _announcePreSel = document.getElementById('announcePreFileSelect');
         if (_announcePreSel) {
             _announcePreSel.addEventListener('change', onAnnouncePreFileChange);
@@ -2540,8 +3397,6 @@
             makeResizable();
             loadBackgroundImage();
             loadTitle();
-            fillAnnounceVoiceSelect();
-            syncAnnounceModeSelect();
             loadAnnounceAudioSelects(false);
             document.addEventListener('DOMContentLoaded', () => {
                 updateIpList();

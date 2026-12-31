@@ -1,56 +1,52 @@
 const db = require('../db/database');
-const { loadIpList, pingIp } = require('../utils/ping');
+const { loadIpList, triggerPing } = require('../utils/ping');
+
+function isValidIPv4(raw) {
+  const m = String(raw).match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  return m.slice(1).every((part) => Number(part) >= 0 && Number(part) <= 255);
+}
 
 async function addIp(req, res) {
-  const { ip, number } = req.body;
+  const body = req.body || {};
+  const ip = String(body.ip == null ? '' : body.ip).trim();
+  const number = String(body.number == null ? '' : body.number).trim();
+
   if (!ip || !number) {
     return res.status(400).json({ error: 'IP 和编号不能为空' });
   }
+  if (!isValidIPv4(ip)) {
+    return res.status(400).json({ error: 'IP 格式无效' });
+  }
+  if (number.length > 64) {
+    return res.status(400).json({ error: '编号过长（最多 64 个字符）' });
+  }
 
   try {
-    const result = await new Promise((resolve, reject) => {
-      db.run(
-        `INSERT INTO ip_list (ip, number, status, position_x, position_y, width, height) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [ip, number, 0, 0, 40, 67, 50],
-        function (err) {
-          if (err) {
-            console.error(`插入 IP ${ip} 失败:`, err);
-            if (err.message.includes('UNIQUE constraint')) {
-              reject(new Error('IP 已存在'));
-            }
-            reject(err);
-          } else {
-            console.log(`插入 IP ${ip} 成功，变化行数: ${this.changes}`);
-            resolve(this.changes);
-          }
-        }
+    await db.withTransaction(async () => {
+      const existing = await db.getAsync(`SELECT 1 FROM ip_list WHERE ip = ?`, [ip]);
+      if (existing) {
+        const err = new Error('IP 已存在');
+        err.code = 'DUPLICATE_IP';
+        throw err;
+      }
+      await db.runAsync(
+        `INSERT INTO ip_list (ip, number, status, online, position_x, position_y, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [ip, number, 0, 0, 0, 60, 67, 50]
       );
-    });
-
-    if (result === 0) {
-      return res.status(400).json({ error: 'IP 已存在，未添加' });
-    }
-
-    await new Promise((resolve, reject) => {
-      db.run(
-        `INSERT INTO ping_records (ip, status, latency, timestamp) VALUES (?, ?, ?, ?)`,
-        [ip, 0, null, new Date().toISOString()],
-        (err) => {
-          if (err) {
-            console.error(`插入 ${ip} 初始记录失败:`, err);
-            reject(err);
-          } else {
-            console.log(`插入 ${ip} 初始记录成功`);
-            resolve();
-          }
-        }
+      await db.runAsync(
+        `INSERT INTO ping_records (ip, status, online, latency, timestamp) VALUES (?, ?, ?, ?, ?)`,
+        [ip, 0, 0, null, new Date().toISOString()]
       );
     });
 
     await loadIpList();
-    pingIp().catch(err => console.error('pingIp 错误:', err));
+    triggerPing();
     res.json({ message: 'IP 添加成功', ip, number });
   } catch (error) {
+    if (error && error.code === 'DUPLICATE_IP') {
+      return res.status(400).json({ error: 'IP 已存在，未添加' });
+    }
     console.error('添加 IP 错误:', error);
     res.status(500).json({ error: error.message || '添加 IP 失败' });
   }

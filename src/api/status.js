@@ -1,49 +1,32 @@
 const db = require('../db/database');
 
+/**
+ * GET /status
+ * 直接读取 ip_list：status 为人工占用状态（0 空闲 / 1 使用中 / 2 维修），
+ * online 为最近一次 ping 结果，latency / timestamp 来自 ip_list 上缓存的最新探测结果。
+ * 空列表返回 200 []，避免前端把它当成错误。
+ */
 function status(req, res) {
-  db.all(`SELECT * FROM ip_list`, (err, ipListRecords) => {
+  // 旧版库的 ip_list 以 ip 为主键、没有 id 列，用 rowid 排序可同时兼容新旧结构
+  db.all(`SELECT * FROM ip_list ORDER BY rowid`, (err, rows) => {
     if (err) {
+      console.error('获取 IP 列表失败:', err);
       res.status(500).json({ error: '获取 IP 列表失败' });
       return;
     }
-
-    if (!ipListRecords || ipListRecords.length === 0) {
-      res.status(404).json({ error: '无 IP 记录' });
-      return;
-    }
-
-    const query = `
-      SELECT p.*
-      FROM ping_records p
-      INNER JOIN (
-        SELECT ip, MAX(timestamp) as max_timestamp
-        FROM ping_records
-        GROUP BY ip
-      ) latest
-      ON p.ip = latest.ip AND p.timestamp = latest.max_timestamp
-    `;
-    db.all(query, (err, pingRecords) => {
-      if (err) {
-        res.status(500).json({ error: '获取状态失败' });
-        return;
-      }
-
-      const statusList = ipListRecords.map(ipItem => {
-        const pingRecord = pingRecords.find(record => record.ip === ipItem.ip);
-        return {
-          ip: ipItem.ip,
-          number: ipItem.number,
-          status: pingRecord ? pingRecord.status : ipItem.status,
-          latency: pingRecord ? pingRecord.latency : null,
-          timestamp: pingRecord ? pingRecord.timestamp : null,
-          position_x: ipItem.position_x,
-          position_y: ipItem.position_y,
-          width: ipItem.width,
-          height: ipItem.height
-        };
-      });
-      res.json(statusList);
-    });
+    const statusList = (rows || []).map((item) => ({
+      ip: item.ip,
+      number: item.number,
+      status: item.status,
+      online: item.online ? 1 : 0,
+      latency: item.last_latency != null ? item.last_latency : null,
+      timestamp: item.last_seen || null,
+      position_x: item.position_x,
+      position_y: item.position_y,
+      width: item.width,
+      height: item.height,
+    }));
+    res.json(statusList);
   });
 }
 

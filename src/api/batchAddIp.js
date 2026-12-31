@@ -1,5 +1,5 @@
 const db = require('../db/database');
-const { loadIpList, pingIp } = require('../utils/ping');
+const { loadIpList, triggerPing } = require('../utils/ping');
 
 const MAX_BATCH = 512;
 
@@ -27,41 +27,9 @@ function formatMachineNumber(prefix, n, digits) {
   return `${p}${core}`;
 }
 
-function insertOne(ip, number) {
-  return new Promise((resolve, reject) => {
-    db.run(
-      `INSERT INTO ip_list (ip, number, status, position_x, position_y, width, height) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [ip, number, 0, 0, 40, 67, 50],
-      function (err) {
-        if (err) {
-          if (err.message && err.message.includes('UNIQUE')) {
-            resolve({ ok: false, reason: 'exists' });
-          } else {
-            reject(err);
-          }
-          return;
-        }
-        db.run(
-          `INSERT INTO ping_records (ip, status, latency, timestamp) VALUES (?, ?, ?, ?)`,
-          [ip, 0, null, new Date().toISOString()],
-          (err2) => {
-            if (err2) reject(err2);
-            else resolve({ ok: true });
-          }
-        );
-      }
-    );
-  });
-}
-
 async function batchAddIp(req, res) {
-  const {
-    startIp,
-    endIp,
-    numberPrefix = '',
-    numberStart = 1,
-    numberDigits = 2,
-  } = req.body || {};
+  const body = req.body || {};
+  const { startIp, endIp, numberPrefix = '', numberStart = 1, numberDigits = 2 } = body;
 
   if (!startIp || !endIp) {
     return res.status(400).json({ error: '起始 IP 与结束 IP 不能为空' });
@@ -90,31 +58,51 @@ async function batchAddIp(req, res) {
     return res.status(400).json({ error: '起始序号无效' });
   }
 
+  const prefix = String(numberPrefix == null ? '' : numberPrefix).trim();
+  if (prefix.length > 32) {
+    return res.status(400).json({ error: '编号前缀过长（最多 32 个字符）' });
+  }
+
   const digits = Math.max(0, Math.min(6, parseInt(numberDigits, 10) || 0));
 
   const added = [];
   const skipped = [];
+  const now = new Date().toISOString();
 
-  for (let offset = 0; offset < total; offset++) {
-    const ip = formatIPv4(a + offset);
-    const number = formatMachineNumber(numberPrefix, startNum + offset, digits);
-    try {
-      const r = await insertOne(ip, number);
-      if (r.ok) added.push({ ip, number });
-      else skipped.push(ip);
-    } catch (err) {
-      console.error(`批量添加 ${ip} 失败:`, err);
-      return res.status(500).json({
-        error: err.message || '批量添加失败',
-        addedCount: added.length,
-        added,
-        skipped,
-      });
-    }
+  try {
+    // 整批放入一个事务：中途异常全部回滚，不会留下半截数据
+    await db.withTransaction(async () => {
+      for (let offset = 0; offset < total; offset++) {
+        const ip = formatIPv4(a + offset);
+        const number = formatMachineNumber(prefix, startNum + offset, digits);
+        const existing = await db.getAsync(`SELECT 1 FROM ip_list WHERE ip = ?`, [ip]);
+        if (existing) {
+          skipped.push(ip);
+          continue;
+        }
+        await db.runAsync(
+          `INSERT INTO ip_list (ip, number, status, online, position_x, position_y, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [ip, number, 0, 0, 0, 60, 67, 50]
+        );
+        await db.runAsync(
+          `INSERT INTO ping_records (ip, status, online, latency, timestamp) VALUES (?, ?, ?, ?, ?)`,
+          [ip, 0, 0, null, now]
+        );
+        added.push({ ip, number });
+      }
+    });
+  } catch (err) {
+    console.error('批量添加失败，已回滚:', err);
+    return res.status(500).json({
+      error: err.message || '批量添加失败（已回滚）',
+      addedCount: 0,
+      added: [],
+      skipped,
+    });
   }
 
   await loadIpList();
-  pingIp().catch((err) => console.error('pingIp 错误:', err));
+  triggerPing();
 
   res.json({
     message: '批量添加完成',

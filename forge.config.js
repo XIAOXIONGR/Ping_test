@@ -2,7 +2,9 @@ module.exports = {
   packagerConfig: {
     asar: true,
     executableName: 'ip-status-monitor',
-    extraResource: ['src/server.js', 'ip_status.db'],
+    // 运行时由 main.js 复制到 userData/ping.db 作为初始模板库
+    extraResource: ['ping.db'],
+    ignore: [/^\/out($|\/)/, /^\/dist($|\/)/, /^\/\.workbuddy($|\/)/],
   },
   makers: [
     {

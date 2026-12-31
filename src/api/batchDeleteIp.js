@@ -4,7 +4,8 @@ const { loadIpList } = require('../utils/ping');
 const MAX_BATCH = 512;
 
 async function batchDeleteIp(req, res) {
-  let { ips } = req.body || {};
+  const body = req.body || {};
+  let { ips } = body;
   if (!ips || !Array.isArray(ips)) {
     return res.status(400).json({ error: '请提供要删除的 IP 列表' });
   }
@@ -21,35 +22,19 @@ async function batchDeleteIp(req, res) {
   const notFound = [];
 
   try {
-    for (const ip of ips) {
-      const ipExists = await new Promise((resolve, reject) => {
-        db.get(`SELECT 1 FROM ip_list WHERE ip = ?`, [ip], (err, row) => {
-          if (err) reject(err);
-          else resolve(!!row);
-        });
-      });
-
-      if (!ipExists) {
-        notFound.push(ip);
-        continue;
+    // 整批一个事务：异常则全部回滚
+    await db.withTransaction(async () => {
+      for (const ip of ips) {
+        const row = await db.getAsync(`SELECT 1 FROM ip_list WHERE ip = ?`, [ip]);
+        if (!row) {
+          notFound.push(ip);
+          continue;
+        }
+        await db.runAsync(`DELETE FROM ip_list WHERE ip = ?`, [ip]);
+        await db.runAsync(`DELETE FROM ping_records WHERE ip = ?`, [ip]);
+        deleted.push(ip);
       }
-
-      await new Promise((resolve, reject) => {
-        db.run(`DELETE FROM ip_list WHERE ip = ?`, [ip], (err) => {
-          if (err) reject(err);
-          else resolve();
-        });
-      });
-
-      await new Promise((resolve, reject) => {
-        db.run(`DELETE FROM ping_records WHERE ip = ?`, [ip], (err) => {
-          if (err) reject(err);
-          else resolve();
-        });
-      });
-
-      deleted.push(ip);
-    }
+    });
 
     await loadIpList();
 
@@ -61,8 +46,8 @@ async function batchDeleteIp(req, res) {
       notFound,
     });
   } catch (error) {
-    console.error('批量删除 IP 失败:', error);
-    res.status(500).json({ error: error.message || '批量删除失败' });
+    console.error('批量删除 IP 失败，已回滚:', error);
+    res.status(500).json({ error: error.message || '批量删除失败（已回滚）' });
   }
 }
 
