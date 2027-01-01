@@ -27,4 +27,5 @@ contextBridge.exposeInMainWorld('api', {
     sendDownLogAction: (action) => ipcRenderer.send('down-log-action', action),
     onDownLogAction: (callback) => subscribe('down-log-action', callback),
     setDownLogMousePassthrough: (ignore) => ipcRenderer.send('down-log-mouse-passthrough', !!ignore),
+    sendDownLogDrag: (payload) => ipcRenderer.send('down-log-drag', payload),
 });

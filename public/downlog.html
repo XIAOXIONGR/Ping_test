@@ -54,7 +54,6 @@
             box-shadow:
                 0 6px 18px rgba(24, 46, 82, 0.24),
                 inset 0 1px 0 rgba(255, 255, 255, 0.46);
-            -webkit-app-region: drag;
             cursor: move;
         }
 
@@ -68,7 +67,6 @@
             display: flex;
             align-items: center;
             gap: 6px;
-            -webkit-app-region: no-drag;
         }
 
         .panel-header button {
@@ -283,8 +281,10 @@
 
             // 透明区域（空隙、空白处）鼠标穿透到桌面，仅标题栏与记录横条接收点击/拖动
             const INTERACTIVE_SELECTOR = '.panel-header, .card';
+            const headerEl = document.querySelector('.panel-header');
             let mousePassthrough = null;
             let lastPointer = null;
+            let dragPointerId = null;
             function setMousePassthrough(ignore) {
                 if (ignore === mousePassthrough) return;
                 mousePassthrough = ignore;
@@ -294,6 +294,7 @@
             }
             function syncPointerState(x, y) {
                 lastPointer = { x, y };
+                if (dragPointerId !== null) return; // 拖动中不开启穿透
                 const el = document.elementFromPoint(x, y);
                 const interactive = !!(el && el.closest(INTERACTIVE_SELECTOR));
                 setMousePassthrough(!interactive);
@@ -303,9 +304,57 @@
             });
             document.addEventListener('mouseleave', () => {
                 lastPointer = null;
-                setMousePassthrough(true);
+                if (dragPointerId === null) setMousePassthrough(true);
             });
             setMousePassthrough(true);
+
+            // 标题栏拖动窗口：渲染进程只负责 start / end 信号，主进程轮询系统光标并移动窗口（透明+穿透窗口下原生拖拽区不可靠）
+            function sendDrag(phase) {
+                if (typeof api.sendDownLogDrag === 'function') {
+                    api.sendDownLogDrag({ phase });
+                }
+            }
+
+            function isDragBlocked(target) {
+                return !!(target && target.closest && target.closest('button'));
+            }
+
+            headerEl.addEventListener('pointerdown', (event) => {
+                if (event.button !== 0 || dragPointerId !== null) return;
+                if (isDragBlocked(event.target)) return;
+                event.preventDefault();
+                dragPointerId = event.pointerId;
+                try {
+                    headerEl.setPointerCapture(dragPointerId);
+                } catch (_) {}
+                setMousePassthrough(false);
+                sendDrag('start');
+            });
+
+            headerEl.addEventListener('pointermove', (event) => {
+                if (dragPointerId === null || event.pointerId !== dragPointerId) return;
+                event.preventDefault();
+            });
+
+            function finishDrag(event) {
+                if (dragPointerId === null) return;
+                if (event && event.pointerId !== undefined && event.pointerId !== dragPointerId) return;
+                const pointerId = dragPointerId;
+                dragPointerId = null;
+                try {
+                    headerEl.releasePointerCapture(pointerId);
+                } catch (_) {}
+                sendDrag('end');
+                if (event && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+                    syncPointerState(event.clientX, event.clientY);
+                } else if (lastPointer) {
+                    syncPointerState(lastPointer.x, lastPointer.y);
+                }
+            }
+
+            headerEl.addEventListener('pointerup', finishDrag);
+            headerEl.addEventListener('pointercancel', finishDrag);
+            headerEl.addEventListener('lostpointercapture', finishDrag);
 
             function applyState(state) {
                 if (!state || typeof state !== 'object') return;

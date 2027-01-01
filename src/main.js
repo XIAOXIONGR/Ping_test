@@ -306,7 +306,10 @@ function createDownLogWindow() {
     };
     win.on('move', scheduleSavePosition);
     win.on('moved', saveDownLogPosition);
+    // 拖动中窗口失焦（如异常丢失 pointerup）时结束拖动，避免窗口一直跟随光标
+    win.on('blur', stopDownLogDrag);
     win.on('closed', () => {
+        stopDownLogDrag();
         if (downLogWindow === win) downLogWindow = null;
     });
 
@@ -328,6 +331,7 @@ function showDownLogWindow() {
 }
 
 function hideDownLogWindow() {
+    stopDownLogDrag();
     if (downLogWindow && !downLogWindow.isDestroyed() && downLogWindow.isVisible()) {
         downLogWindow.hide();
     }
@@ -362,9 +366,72 @@ ipcMain.on('down-log-action', (_event, action) => {
 });
 
 // 下机播报悬浮窗：无背景框后，空白/间隙区域鼠标穿透到桌面；forward 让渲染进程仍能收到 mousemove 以判断是否悬停在标题栏或记录上
+let downLogDragging = false;
+let downLogDragTimer = null;
+const DOWN_LOG_DRAG_POLL_MS = 16;
+
+function stopDownLogDrag() {
+    if (!downLogDragging) return;
+    downLogDragging = false;
+    if (downLogDragTimer) {
+        clearInterval(downLogDragTimer);
+        downLogDragTimer = null;
+    }
+    saveDownLogPosition();
+}
+
 ipcMain.on('down-log-mouse-passthrough', (_event, ignore) => {
+    if (downLogDragging) return; // 拖动过程中禁止开启穿透，否则会丢失指针事件
     if (downLogWindow && !downLogWindow.isDestroyed()) {
         downLogWindow.setIgnoreMouseEvents(!!ignore, { forward: true });
+    }
+});
+
+// 下机播报悬浮窗拖动：透明 + 鼠标穿透窗口下 CSS 的 -webkit-app-region: drag 在 Windows 上不可靠；
+// 渲染进程用 pointer capture 只负责发 start / end 信号，主进程轮询系统光标位置按位移移动窗口。
+// 不采用渲染进程事件里的 screenX/screenY（窗口移动过程中该值可能滞后，导致位移叠加、窗口越拖越大），
+// 并且每次都用 setBounds 显式带上固定宽高，保证拖动时窗口尺寸恒定。
+function startDownLogDrag() {
+    const win = downLogWindow;
+    if (!win || win.isDestroyed()) return;
+    if (downLogDragging) stopDownLogDrag();
+    const startCursor = screen.getCursorScreenPoint();
+    const [startX, startY] = win.getPosition();
+    let lastX = startX;
+    let lastY = startY;
+    downLogDragging = true;
+    try {
+        win.setIgnoreMouseEvents(false);
+    } catch (_) {}
+    downLogDragTimer = setInterval(() => {
+        if (!downLogDragging) return;
+        const w = downLogWindow;
+        if (!w || w.isDestroyed() || w !== win) {
+            stopDownLogDrag();
+            return;
+        }
+        const cur = screen.getCursorScreenPoint();
+        const x = Math.round(startX + (cur.x - startCursor.x));
+        const y = Math.round(startY + (cur.y - startCursor.y));
+        if (x === lastX && y === lastY) return;
+        lastX = x;
+        lastY = y;
+        try {
+            w.setBounds({ x, y, width: DOWN_LOG_WINDOW_WIDTH, height: DOWN_LOG_WINDOW_HEIGHT });
+        } catch (_) {}
+    }, DOWN_LOG_DRAG_POLL_MS);
+}
+
+ipcMain.on('down-log-drag', (_event, payload) => {
+    const win = downLogWindow;
+    if (!win || win.isDestroyed() || !payload || typeof payload !== 'object') return;
+    const phase = payload.phase;
+    if (phase === 'start') {
+        startDownLogDrag();
+        return;
+    }
+    if (phase === 'end') {
+        stopDownLogDrag();
     }
 });
 
