@@ -2,7 +2,8 @@ const db = require('../db/database');
 
 /**
  * GET /status
- * 直接读取 ip_list：status 为人工占用状态（0 空闲 / 1 使用中 / 2 维修），
+ * 直接读取 ip_list：status 为实时状态（0 空闲 / 1 使用中 / 2 维修），
+ * 非维修机的 0/1 由每轮 ping 刷新（ping 通=使用中，不通=空闲）；
  * online 为最近一次 ping 结果，latency / timestamp 来自 ip_list 上缓存的最新探测结果。
  * 空列表返回 200 []，避免前端把它当成错误。
  */

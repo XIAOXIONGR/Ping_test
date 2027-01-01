@@ -538,14 +538,8 @@
             background-color: #00C1FF;
         }
 
-        .offline {
+        .status-block.offline {
             background-color: #B0BEC5;
-        }
-
-        /* 人工状态为空闲、但 ping 不可达：淡化 + 虚线边框区分 */
-        .status-block.offline-unreachable {
-            opacity: 0.55;
-            border: 1px dashed #607D8B;
         }
 
         .repairing {
@@ -1531,7 +1525,7 @@
         </div>
         <div class="form-container">
             <h2>设置 IP 状态</h2>
-            <p style="margin:0 0 8px 0;font-size:12px;color:#666;">可输入 IP 地址或机器编号（与列表中一致）。若多条记录共用同一编号，会一并更新。</p>
+            <p style="margin:0 0 8px 0;font-size:12px;color:#666;">可输入 IP 地址或机器编号（与列表中一致）。若多条记录共用同一编号，会一并更新。「使用中 / 空闲中」由每轮 ping 实时刷新（ping 通即使用中），人工设置的「维修中」会保留并跳过 ping。</p>
             <input type="text" id="setStatusIpInput" placeholder="IP 或编号（如 192.168.1.10 或 PC01）" autocomplete="off">
             <select id="statusSelect">
                 <option value="0">空闲中</option>
@@ -3250,12 +3244,12 @@
         function statusBlockClass(item) {
             if (item.status === 2) return 'repairing';
             if (item.status === 1) return 'online';
-            return item.online ? 'offline' : 'offline offline-unreachable';
+            return 'offline';
         }
 
         function statusBlockTitle(item) {
             const stateText = item.status === 2 ? '维修中' : item.status === 1 ? '使用中' : '空闲中';
-            return `${stateText} · ${item.online ? '在线' : '离线'}`;
+            return stateText;
         }
 
         function applyBlockGeometry(block, item) {
@@ -3336,11 +3330,11 @@
         }
 
         // 修改所有 fetch 请求，使用动态端口
+        let statusFetchInFlight = false;
+
         async function fetchStatus() {
-            if (!serverPort) {
-                console.error('服务器端口未初始化');
-                return;
-            }
+            if (!serverPort || statusFetchInFlight) return;
+            statusFetchInFlight = true;
             try {
                 const response = await fetch(`http://localhost:${serverPort}/status`);
                 if (!response.ok) throw new Error(`status HTTP ${response.status}`);
@@ -3369,6 +3363,8 @@
                 console.error('获取状态失败:', error);
                 showStatusError(statusShellReady ? '获取状态失败（将自动重试）' : '获取状态失败');
                 updateIpList();
+            } finally {
+                statusFetchInFlight = false;
             }
         }
 
@@ -3392,7 +3388,7 @@
         renderIdleDownLog();
 
         initializePort().then(() => {
-            setInterval(fetchStatus, 30 * 1000);
+            setInterval(fetchStatus, 5 * 1000);
             fetchStatus();
             makeResizable();
             loadBackgroundImage();

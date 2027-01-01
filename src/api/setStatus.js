@@ -25,8 +25,9 @@ async function resolveTargetIps(raw) {
 
 /**
  * POST /set-status
- * 只修改人工占用状态 status（0 空闲 / 1 使用中 / 2 维修），不触发 ping，也不写 ping_records。
- * 这样 ping 结果永远不会覆盖人工状态。
+ * 修改 ip_list.status（0 空闲 / 1 使用中 / 2 维修），不写 ping_records。
+ * 说明：非维修机的 0/1 由每轮 ping 实时刷新（ping 通=使用中，不通=空闲），
+ * 人工设为空闲/使用中只在下一次 ping 前短暂生效；设为维修(2)会持续保留并跳过 ping。
  */
 async function setStatus(req, res) {
   const status = normStatus(req.body && req.body.status);
