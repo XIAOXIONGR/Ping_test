@@ -1,7 +1,12 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const path = require('path');
 const express = require('express');
 const fs = require('fs');
+
+// 可选：通过环境变量指定用户数据目录（便于测试或多实例隔离），默认沿用 Electron 标准路径
+if (process.env.PING_USER_DATA_DIR) {
+    app.setPath('userData', path.resolve(process.env.PING_USER_DATA_DIR));
+}
 
 const dbPath = path.join(app.getPath('userData'), 'ping.db');
 process.env.PING_DB_PATH = dbPath;
@@ -193,6 +198,176 @@ ipcMain.on('toggle-dev-tools', () => {
     else win.webContents.openDevTools();
 });
 
+// ---------------- 下机播报独立悬浮窗（置顶于桌面上层） ----------------
+const DOWN_LOG_WINDOW_WIDTH = 320;
+const DOWN_LOG_WINDOW_HEIGHT = 500;
+let downLogWindow = null;
+/** 由主窗口同步过来的下机播报状态：{ enabled, entries: [{ id, number, ts }] } */
+let downLogState = { enabled: true, entries: [] };
+let downLogPositionTimer = null;
+
+function downLogPositionFile() {
+    return path.join(app.getPath('userData'), 'downlog-window.json');
+}
+
+/** 读取上次拖动保存的位置，若已不在任何显示器可见区域内则放弃（换屏后回到默认右上角） */
+function loadDownLogPosition() {
+    try {
+        const raw = fs.readFileSync(downLogPositionFile(), 'utf8');
+        const pos = JSON.parse(raw);
+        if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+            const visible = screen.getAllDisplays().some((display) => {
+                const area = display.workArea;
+                return (
+                    pos.x + DOWN_LOG_WINDOW_WIDTH > area.x &&
+                    pos.x < area.x + area.width &&
+                    pos.y + 40 > area.y &&
+                    pos.y < area.y + area.height
+                );
+            });
+            if (visible) return { x: Math.round(pos.x), y: Math.round(pos.y) };
+        }
+    } catch (_) {}
+    return null;
+}
+
+function saveDownLogPosition() {
+    if (!downLogWindow || downLogWindow.isDestroyed()) return;
+    try {
+        const [x, y] = downLogWindow.getPosition();
+        fs.writeFileSync(downLogPositionFile(), JSON.stringify({ x, y }));
+    } catch (_) {}
+}
+
+function createDownLogWindow() {
+    if (downLogWindow && !downLogWindow.isDestroyed()) return downLogWindow;
+    const primaryArea = screen.getPrimaryDisplay().workArea;
+    const pos = loadDownLogPosition() || {
+        x: primaryArea.x + primaryArea.width - DOWN_LOG_WINDOW_WIDTH - 6,
+        y: primaryArea.y + 6,
+    };
+    const win = new BrowserWindow({
+        x: pos.x,
+        y: pos.y,
+        width: DOWN_LOG_WINDOW_WIDTH,
+        height: DOWN_LOG_WINDOW_HEIGHT,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        hasShadow: false,
+        resizable: false,
+        maximizable: false,
+        minimizable: false,
+        fullscreenable: false,
+        skipTaskbar: true,
+        alwaysOnTop: true,
+        focusable: true,
+        show: false,
+        title: '下机播报',
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+            preload: path.join(__dirname, 'preload.js'),
+            webSecurity: true,
+            backgroundThrottling: false,
+            spellcheck: false,
+        },
+    });
+    // 始终置顶（含覆盖其他应用窗口之上）
+    try {
+        win.setAlwaysOnTop(true, 'screen-saver');
+    } catch (_) {
+        win.setAlwaysOnTop(true);
+    }
+    win.setSkipTaskbar(true);
+
+    win.loadFile(path.join(__dirname, '../public/downlog.html')).catch((err) => {
+        log(`Failed to load downlog.html: ${err.message}`);
+    });
+    win.once('ready-to-show', () => {
+        if (downLogState.enabled && !win.isDestroyed()) {
+            win.showInactive();
+            log('下机播报悬浮窗已显示');
+        }
+    });
+    win.webContents.on('did-fail-load', (_event, code, desc) => {
+        log(`下机播报悬浮窗加载失败: ${code} ${desc}`);
+    });
+    win.webContents.on('did-finish-load', () => {
+        if (!win.isDestroyed()) win.webContents.send('down-log-state', downLogState);
+    });
+    win.webContents.on('render-process-gone', (event, details) => {
+        log(`Down log window renderer gone: ${JSON.stringify(details)}`);
+    });
+
+    const scheduleSavePosition = () => {
+        if (downLogPositionTimer) clearTimeout(downLogPositionTimer);
+        downLogPositionTimer = setTimeout(saveDownLogPosition, 250);
+    };
+    win.on('move', scheduleSavePosition);
+    win.on('moved', saveDownLogPosition);
+    win.on('closed', () => {
+        if (downLogWindow === win) downLogWindow = null;
+    });
+
+    downLogWindow = win;
+    log('下机播报悬浮窗已创建（置顶）');
+    return win;
+}
+
+function showDownLogWindow() {
+    const win = createDownLogWindow();
+    if (win.isDestroyed()) return;
+    if (win.webContents.isLoading()) return; // ready-to-show 时按 downLogState.enabled 显示
+    if (!win.isVisible()) win.showInactive();
+    try {
+        win.setAlwaysOnTop(true, 'screen-saver');
+    } catch (_) {
+        win.setAlwaysOnTop(true);
+    }
+}
+
+function hideDownLogWindow() {
+    if (downLogWindow && !downLogWindow.isDestroyed() && downLogWindow.isVisible()) {
+        downLogWindow.hide();
+    }
+}
+
+ipcMain.handle('down-log-get-state', () => downLogState);
+
+ipcMain.on('down-log-sync', (_event, payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    const enabled = payload.enabled !== false;
+    const entries = Array.isArray(payload.entries)
+        ? payload.entries.slice(0, 200).map((e) => ({
+              id: e && e.id != null ? String(e.id) : '',
+              number: e && e.number != null ? String(e.number) : '',
+              ts: Number(e && e.ts) || Date.now(),
+          }))
+        : [];
+    downLogState = { enabled, entries };
+    if (enabled) showDownLogWindow();
+    else hideDownLogWindow();
+    if (downLogWindow && !downLogWindow.isDestroyed()) {
+        downLogWindow.webContents.send('down-log-state', downLogState);
+    }
+});
+
+ipcMain.on('down-log-action', (_event, action) => {
+    if (!action || typeof action !== 'object') return;
+    if (action.type === 'hide') hideDownLogWindow();
+    if (global.mainWindow && !global.mainWindow.isDestroyed()) {
+        global.mainWindow.webContents.send('down-log-action', action);
+    }
+});
+
+// 下机播报悬浮窗：无背景框后，空白/间隙区域鼠标穿透到桌面；forward 让渲染进程仍能收到 mousemove 以判断是否悬停在标题栏或记录上
+ipcMain.on('down-log-mouse-passthrough', (_event, ignore) => {
+    if (downLogWindow && !downLogWindow.isDestroyed()) {
+        downLogWindow.setIgnoreMouseEvents(!!ignore, { forward: true });
+    }
+});
+
 function createWindow() {
     const win = new BrowserWindow({
         width: 800,
@@ -238,6 +413,14 @@ function createWindow() {
 
     win.on('blur', () => {
         if (!win.isDestroyed()) win.webContents.send('window-blurred');
+    });
+
+    // 主窗口关闭时一并关闭下机播报悬浮窗，避免残留窗口导致应用无法退出
+    win.on('closed', () => {
+        if (global.mainWindow === win) global.mainWindow = null;
+        if (downLogWindow && !downLogWindow.isDestroyed()) {
+            downLogWindow.destroy();
+        }
     });
 
     // 捕获渲染错误

@@ -670,51 +670,6 @@
             color: #78909c;
         }
 
-        .lottery-result-panel {
-            margin-top: 12px;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            background: #fafafa;
-            overflow: hidden;
-        }
-
-        .lottery-result-title {
-            padding: 8px 10px;
-            font-size: 13px;
-            font-weight: 600;
-            color: #444;
-            background: #f0f0f0;
-            border-bottom: 1px solid #ddd;
-        }
-
-        .lottery-result-list {
-            list-style: none;
-            margin: 0;
-            padding: 8px 10px;
-            max-height: 200px;
-            overflow-y: auto;
-        }
-
-        .lottery-result-list li {
-            padding: 6px 8px;
-            margin-bottom: 4px;
-            background: #fff;
-            border-radius: 4px;
-            border-left: 3px solid #0075CF;
-            font-size: 13px;
-            color: #333;
-        }
-
-        .lottery-result-list li:last-child {
-            margin-bottom: 0;
-        }
-
-        .lottery-result-empty {
-            border-left-color: #ccc !important;
-            color: #888;
-            font-style: italic;
-        }
-
                 /* ================================================================
            iOS 26 控制中心风格 · 液态玻璃（冷调通透）
            背景保持原有 #f0f0f0 不变
@@ -1405,25 +1360,6 @@
             color: #fff;
         }
 
-        .lottery-result-panel {
-            border: 1px solid rgba(255, 255, 255, 0.8);
-            border-radius: 14px;
-            background: rgba(255, 255, 255, 0.4);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
-        }
-
-        .lottery-result-title {
-            background: rgba(228, 239, 252, 0.66);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.74);
-            color: #223a56;
-        }
-
-        .lottery-result-list li {
-            background: rgba(255, 255, 255, 0.68);
-            border-left: 3px solid rgba(10, 132, 255, 0.7);
-            color: #203247;
-            border-radius: 10px;
-        }
     </style>
 </head>
 
@@ -1466,6 +1402,15 @@
             <button onclick="setTitle()">应用标题</button>
         </div>
         <div class="form-container">
+            <h2>设置背景图</h2>
+            <input type="file" id="backgroundImageInput" accept="image/*">
+            <div class="button-group">
+                <button onclick="setBackgroundImage()">应用背景图</button>
+                <button onclick="removeBackgroundImage()">移除背景图</button>
+            </div>
+        </div>
+
+        <div class="form-container">
             <h2>添加 IP</h2>
             <input type="text" id="ipInput" placeholder="IP 地址 (如 192.168.137.1)">
             <input type="text" id="numberInput" placeholder="编号 (如 PC01)">
@@ -1502,27 +1447,7 @@
                 <button type="button" class="ip-batch-delete-btn" id="btnBatchDeleteIp" onclick="batchDeleteSelectedIps()">删除所选</button>
             </div>
         </div>
-        <div class="form-container">
-            <h2>抽奖</h2>
-            <p style="margin:0 0 8px 0;font-size:12px;color:#666;">从当前状态为「使用中」的机器中随机抽取指定数量，并展示抽中的编号。</p>
-            <label for="lotteryDrawCount" style="font-size:13px;color:#444;">抽取数量</label>
-            <input type="number" id="lotteryDrawCount" min="1" value="1" step="1" placeholder="输入抽取数量">
-            <button type="button" id="btnLotteryDraw" onclick="runLotteryDraw()">抽取</button>
-            <div class="lottery-result-panel">
-                <div class="lottery-result-title">抽取结果</div>
-                <ul id="lotteryResultList" class="lottery-result-list">
-                    <li class="lottery-result-empty">点击「抽取」后显示结果</li>
-                </ul>
-            </div>
-        </div>
-        <div class="form-container">
-            <h2>设置背景图</h2>
-            <input type="file" id="backgroundImageInput" accept="image/*">
-            <div class="button-group">
-                <button onclick="setBackgroundImage()">应用背景图</button>
-                <button onclick="removeBackgroundImage()">移除背景图</button>
-            </div>
-        </div>
+        
         <div class="form-container">
             <h2>设置 IP 状态</h2>
             <p style="margin:0 0 8px 0;font-size:12px;color:#666;">可输入 IP 地址或机器编号（与列表中一致）。若多条记录共用同一编号，会一并更新。「使用中 / 空闲中」由每轮 ping 实时刷新（ping 通即使用中），人工设置的「维修中」会保留并跳过 ping。</p>
@@ -1543,16 +1468,16 @@
                     <span class="announce-toggle-slider" aria-hidden="true"></span>
                 </span>
             </div>
-            <p style="margin:0 0 8px 0;font-size:12px;color:#666;">播报顺序：<strong>片头</strong> → <strong>prefix</strong> → <strong>编号（中文数值读法）</strong> → <strong>suffix</strong>，全部为预录音频依次播放（不再调用系统 TTS）。片头 / prefix / suffix 可选 <code style="font-size:11px;">announce/</code> 根目录的 <code style="font-size:11px;">pre*.mp3</code>、<code style="font-size:11px;">prefix*.mp3</code>、<code style="font-size:11px;">suffix*.mp3</code>，或 <code style="font-size:11px;">pre_pool</code>、<code style="font-size:11px;">prefix_pool</code>、<code style="font-size:11px;">suffix_pool</code> 内任意 <code style="font-size:11px;">.mp3</code>；数字音频放在 <code style="font-size:11px;">digits/</code> 下（<code style="font-size:11px;">0.wav</code>～<code style="font-size:11px;">9.wav</code>），单位音频放在 <code style="font-size:11px;">units/</code> 下（<code style="font-size:11px;">shi.wav</code>、<code style="font-size:11px;">bai.wav</code>、<code style="font-size:11px;">ling.wav</code>），均兼容 <code style="font-size:11px;">.mp3</code> 且 wav 优先。编号按中文数值读法（1～3 位：去前导零、固定读“一十”、中间零读“零”；超过 3 位按逐位读）拼接，已识别数字音频 <strong id="announceDigitsCount">0</strong>/10，已识别单位音频 <strong id="announceUnitsCount">0</strong>/3。</p>
-            <label for="announcePreFileSelect" style="font-size:13px;color:#444;">片头（pre* / pre_pool）</label>
+            <p style="margin:0 0 8px 0;font-size:12px;color:#666;">播报顺序：<strong>片头</strong> → <strong>前缀</strong> → <strong>编号（中文数值读法）</strong> → <strong>后缀</strong></p>
+            <label for="announcePreFileSelect" style="font-size:13px;color:#444;">片头（提示音）</label>
             <select id="announcePreFileSelect">
                 <option value="root:pre.mp3">pre.mp3</option>
             </select>
-            <label for="announcePrefixFileSelect" style="font-size:13px;color:#444;display:block;margin-top:10px;">Prefix（prefix* / prefix_pool）</label>
+            <label for="announcePrefixFileSelect" style="font-size:13px;color:#444;display:block;margin-top:10px;">前缀（工作人员请注意）</label>
             <select id="announcePrefixFileSelect">
                 <option value="root:prefix.mp3">prefix.mp3</option>
             </select>
-            <label for="announceSuffixFileSelect" style="font-size:13px;color:#444;display:block;margin-top:10px;">Suffix（suffix* / suffix_pool）</label>
+            <label for="announceSuffixFileSelect" style="font-size:13px;color:#444;display:block;margin-top:10px;">后缀（号已下机请及时打扫卫生）</label>
             <select id="announceSuffixFileSelect">
                 <option value="root:suffix.mp3">suffix.mp3</option>
             </select>
@@ -1566,7 +1491,7 @@
         <div class="form-container">
             <h2>下机记录</h2>
             <div class="announce-toggle-row" id="idleDownLogPanelToggle" role="switch" tabindex="0" aria-checked="true">
-                <span class="announce-toggle-label">显示下机记录浮窗</span>
+                <span class="announce-toggle-label">显示下机播报悬浮窗（独立置顶）</span>
                 <span class="announce-toggle-switch">
                     <input type="checkbox" id="idleDownLogPanelEnabled" checked tabindex="-1" aria-hidden="true">
                     <span class="announce-toggle-slider" aria-hidden="true"></span>
@@ -1592,7 +1517,7 @@
 
         /** 上一次 /status 成功返回时各 IP 的状态，用于检测「使用中 → 空闲」 */
         let prevStatusByIp = Object.create(null);
-        /** 最近一次 /status 返回的完整列表，供抽奖等功能使用 */
+        /** 最近一次 /status 返回的完整列表，供试听等选择有效编号使用 */
         let latestStatusList = [];
 
         const ANNOUNCE_ENABLED_KEY = 'announceEnabled';
@@ -2352,11 +2277,35 @@
         const IDLE_DOWN_LOG_PANEL_ENABLED_KEY = 'idleDownLogPanelEnabled';
         const IDLE_DOWN_LOG_MAX = 80;
         let idleDownLogEntries = [];
+        /**
+         * Electron 桌面端：下机播报由主进程创建的独立置顶悬浮窗（downlog.html）承载，
+         * 页面内的旧面板仅作为普通浏览器打开时的回退显示。
+         */
+        const hasFloatingDownLog = !!(
+            window.api &&
+            typeof window.api.syncDownLog === 'function' &&
+            typeof window.api.onDownLogAction === 'function'
+        );
+        /** 由 setupIdleDownLogPanelToggle 赋值，供悬浮窗“隐藏”指令调用 */
+        let setIdleDownLogPanelEnabled = null;
 
         function getIdleDownLogPanelEnabled() {
             const v = localStorage.getItem(IDLE_DOWN_LOG_PANEL_ENABLED_KEY);
             if (v === null || v === '') return true;
             return v === '1' || v === 'true';
+        }
+
+        /** 把当前开关与下机记录同步给独立悬浮窗（主进程负责显示 / 隐藏并置顶） */
+        function syncDownLogFloating() {
+            if (!hasFloatingDownLog) return;
+            try {
+                window.api.syncDownLog({
+                    enabled: getIdleDownLogPanelEnabled(),
+                    entries: idleDownLogEntries.slice(0, IDLE_DOWN_LOG_MAX),
+                });
+            } catch (e) {
+                console.warn('同步下机播报悬浮窗失败:', e);
+            }
         }
 
         function setupIdleDownLogPanelToggle() {
@@ -2368,14 +2317,16 @@
                 cb.checked = on;
                 row.setAttribute('aria-checked', on ? 'true' : 'false');
                 const panel = document.getElementById('idleDownLogPanel');
-                if (panel) panel.classList.toggle('is-hidden', !on);
+                if (panel) panel.classList.toggle('is-hidden', hasFloatingDownLog ? true : !on);
             };
 
             const setEnabled = (on) => {
                 const next = !!on;
-                applyUi(next);
                 localStorage.setItem(IDLE_DOWN_LOG_PANEL_ENABLED_KEY, next ? '1' : '0');
+                applyUi(next);
+                syncDownLogFloating();
             };
+            setIdleDownLogPanelEnabled = setEnabled;
 
             applyUi(getIdleDownLogPanelEnabled());
 
@@ -2428,6 +2379,11 @@
         }
 
         function renderIdleDownLog() {
+            if (hasFloatingDownLog) {
+                // 桌面端由独立悬浮窗渲染，这里只负责把数据同步过去
+                syncDownLogFloating();
+                return;
+            }
             const root = document.getElementById('idleDownLogMasonry');
             if (!root) return;
             root.innerHTML = '';
@@ -2468,83 +2424,6 @@
             idleDownLogEntries = [];
             persistIdleDownLog();
             renderIdleDownLog();
-        }
-
-        function pickRandomItems(arr, count) {
-            const copy = arr.slice();
-            const n = Math.min(count, copy.length);
-            for (let i = 0; i < n; i++) {
-                const j = i + Math.floor(Math.random() * (copy.length - i));
-                const tmp = copy[i];
-                copy[i] = copy[j];
-                copy[j] = tmp;
-            }
-            return copy.slice(0, n);
-        }
-
-        function renderLotteryResults(numbers) {
-            const list = document.getElementById('lotteryResultList');
-            if (!list) return;
-            list.innerHTML = '';
-            if (!numbers.length) {
-                const li = document.createElement('li');
-                li.className = 'lottery-result-empty';
-                li.textContent = '暂无结果';
-                list.appendChild(li);
-                return;
-            }
-            numbers.forEach((num, idx) => {
-                const li = document.createElement('li');
-                li.textContent = `${idx + 1}. ${num}`;
-                list.appendChild(li);
-            });
-        }
-
-        async function runLotteryDraw() {
-            if (!serverPort) {
-                showToast('服务未就绪，请稍后', true);
-                return;
-            }
-            const countInput = document.getElementById('lotteryDrawCount');
-            const drawCount = parseInt(countInput && countInput.value, 10);
-            if (!Number.isFinite(drawCount) || drawCount < 1) {
-                showToast('请输入有效的抽取数量（至少 1）', true);
-                return;
-            }
-
-            try {
-                const response = await fetch(`http://localhost:${serverPort}/status`);
-                if (!response.ok) throw new Error('status failed');
-                const statusList = await response.json();
-                latestStatusList = statusList.map((item) => ({
-                    ip: item.ip || '',
-                    number: item.number || '未知',
-                    status: item.status !== undefined ? item.status : 0,
-                }));
-            } catch (e) {
-                console.warn('抽奖前获取状态失败:', e);
-                showToast('获取状态失败，无法抽奖', true);
-                return;
-            }
-
-            const inUse = latestStatusList.filter((item) => Number(item.status) === 1);
-            if (!inUse.length) {
-                renderLotteryResults([]);
-                showToast('当前没有使用中的机器', true);
-                return;
-            }
-
-            const actualCount = Math.min(drawCount, inUse.length);
-            const picked = pickRandomItems(inUse, actualCount);
-            const numbers = picked.map((item) => {
-                const label = String(item.number != null ? item.number : '').trim();
-                return label && label !== '未知' ? label : item.ip;
-            });
-            renderLotteryResults(numbers);
-
-            if (drawCount > inUse.length) {
-                showToast(`使用中仅 ${inUse.length} 台，已全部抽出`);
-            }
         }
 
         /** 与上一次快照对比后更新快照；若出现 1→0 则播报并记下机记录 */
@@ -3371,6 +3250,17 @@
         // 初始化
         setupAnnounceEnabledToggle();
         setupIdleDownLogPanelToggle();
+        if (hasFloatingDownLog) {
+            // 悬浮窗里的「已读 / 清空 / 隐藏」操作回传到主页面统一处理并持久化
+            window.api.onDownLogAction((action) => {
+                if (!action || typeof action !== 'object') return;
+                if (action.type === 'dismiss') dismissIdleDownLogEntry(action.id);
+                else if (action.type === 'clear') clearIdleDownLog();
+                else if (action.type === 'hide' && typeof setIdleDownLogPanelEnabled === 'function') {
+                    setIdleDownLogPanelEnabled(false);
+                }
+            });
+        }
         const _announcePreSel = document.getElementById('announcePreFileSelect');
         if (_announcePreSel) {
             _announcePreSel.addEventListener('change', onAnnouncePreFileChange);
